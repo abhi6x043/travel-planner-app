@@ -121,32 +121,6 @@ def _safe_slug(value: str) -> str:
     return cleaned.replace(" ", "_") or "trip"
 
 
-def summary_markdown(context: PlanContext) -> str:
-    costs = context.costs
-    return "\n".join(
-        [
-            f"# Trip: {context.source_label} -> {context.destination.name}",
-            "",
-            f"- **One-way distance:** {context.route.distance_km:g} km",
-            f"- **Driving time:** {context.route.duration_hours:g} h each way",
-            f"- **Travellers:** {context.people}",
-            f"- **Suggested stay:** {context.suggested_days} day(s)",
-            f"- **Depart:** {context.start_time}",
-            f"- **Arrive:** {context.arrival_time}",
-            f"- **Expected return:** {context.return_time}",
-            "",
-            "## Budget",
-            "",
-            "| Item | Cost |",
-            "| --- | --- |",
-            f"| Fuel (round trip) | {rupees(costs.fuel_cost)} |",
-            f"| Food | {rupees(costs.food_cost)} |",
-            f"| Hotel | {rupees(costs.hotel_cost)} |",
-            f"| **Total** | **{rupees(costs.total_cost)}** |",
-        ]
-    )
-
-
 def write_itinerary(context: PlanContext, itinerary: str, model_name: str) -> Path:
     directory = Path("itinerary")
     directory.mkdir(parents=True, exist_ok=True)
@@ -156,8 +130,7 @@ def write_itinerary(context: PlanContext, itinerary: str, model_name: str) -> Pa
         f"{_safe_slug(model_name)}-{timestamp}.md"
     )
     path = directory / filename
-    content = f"{summary_markdown(context)}\n\n---\n\n{itinerary.rstrip()}\n"
-    path.write_text(content, encoding="utf-8")
+    path.write_text(itinerary.rstrip() + "\n", encoding="utf-8")
     return path
 
 

@@ -59,9 +59,10 @@ If no destination is given, the app prompts for one.
 
 Each run (except `--json`) also saves the itinerary to
 `itinerary/<Destination>-<Model>-<YYYYMMDD-HHMMSS>.md`, e.g.
-`itinerary/Coorg-ollama-20261212-181628.md`. The saved file starts with a
-trip summary and budget table, followed by the generated itinerary. The model
-name is the one actually used (`template` for the mock/fallback itinerary).
+`itinerary/Coorg-ollama-20261212-181628.md`. The saved file is the generated
+itinerary (the prompt already includes the trip details and budget, so the model
+writes the summary itself). The model name is the one actually used (`template`
+for the mock/fallback itinerary).
 
 ## CLI Options
 
@@ -105,7 +106,7 @@ environment variables:
 | `TP_LLAMA_CPP_URL` | `http://localhost:8080` | llama.cpp server endpoint |
 | `TP_REQUEST_TIMEOUT` | `20.0` | HTTP timeout (seconds) |
 | `TP_AI_TIMEOUT` | `300.0` | Read timeout per streamed LLM chunk (seconds) |
-| `TP_AI_MAX_TOKENS` | `1024` | Maximum tokens the LLM may generate |
+| `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
 
 The fuel estimate covers the round trip (`distance * 2`); food and hotel scale
 with trip days.

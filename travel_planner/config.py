@@ -30,7 +30,7 @@ class AppConfig:
     llama_cpp_url: str = "http://localhost:8080"
     request_timeout: float = 20.0
     ai_timeout: float = 300.0
-    ai_max_tokens: int = 1024
+    ai_max_tokens: int = 2048
 
 
 def _env(name: str, default: str) -> str:
@@ -74,5 +74,5 @@ def load_config() -> AppConfig:
         llama_cpp_url=_env("TP_LLAMA_CPP_URL", "http://localhost:8080"),
         request_timeout=_env_float("TP_REQUEST_TIMEOUT", 20.0),
         ai_timeout=_env_float("TP_AI_TIMEOUT", 300.0),
-        ai_max_tokens=_env_int("TP_AI_MAX_TOKENS", 1024),
+        ai_max_tokens=_env_int("TP_AI_MAX_TOKENS", 2048),
     )
