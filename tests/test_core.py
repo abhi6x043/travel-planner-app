@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import unittest
 from datetime import date, datetime
 
@@ -14,7 +16,7 @@ from travel_planner.location_service import (
 )
 from travel_planner.models import Coordinates, Location
 from travel_planner.utils import parse_time, resolve_start_date
-from main import build_context
+from main import build_context, parse_args
 
 
 class HaversineTests(unittest.TestCase):
@@ -51,6 +53,31 @@ class MockLocationTests(unittest.TestCase):
         route = provider.route(source, "Ooty")
         self.assertGreater(route.distance_km, 0)
         self.assertGreater(route.duration_hours, 0)
+
+
+class CliValidationTests(unittest.TestCase):
+    def _expect_parse_error(self, argv: list[str]) -> None:
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit):
+                parse_args(argv)
+
+    def test_rejects_zero_days(self) -> None:
+        self._expect_parse_error(["Goa", "--days", "0"])
+
+    def test_rejects_negative_budget(self) -> None:
+        self._expect_parse_error(["Goa", "--budget", "-1"])
+
+    def test_rejects_invalid_time(self) -> None:
+        self._expect_parse_error(["Goa", "--start", "25:00"])
+
+    def test_accepts_valid_values(self) -> None:
+        args = parse_args(
+            ["Goa", "--days", "2", "--people", "3", "--budget", "5000", "-v"]
+        )
+        self.assertEqual(args.days, 2)
+        self.assertEqual(args.people, 3)
+        self.assertEqual(args.budget, 5000.0)
+        self.assertTrue(args.verbose)
 
 
 class StartDateTests(unittest.TestCase):

@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -40,16 +43,24 @@ def _env(name: str, default: str) -> str:
 
 
 def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw in (None, ""):
+        return default
     try:
-        return float(os.environ[name])
-    except (KeyError, ValueError):
+        return float(raw)
+    except ValueError:
+        logger.warning("invalid %s=%r; using %s", name, raw, default)
         return default
 
 
 def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw in (None, ""):
+        return default
     try:
-        return int(os.environ[name])
-    except (KeyError, ValueError):
+        return int(raw)
+    except ValueError:
+        logger.warning("invalid %s=%r; using %s", name, raw, default)
         return default
 
 

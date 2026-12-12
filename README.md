@@ -137,6 +137,8 @@ suggest trims.
 | `--model` | Ollama model name |
 | `--show-prompt` | Print the generated LLM prompt |
 | `--json` | Print the structured plan as JSON |
+| `-v, --verbose` | Show debug logging |
+| `-q, --quiet` | Only show errors |
 
 ## Configuration
 
@@ -221,6 +223,18 @@ read timeout. Before generating it checks `GET /api/tags`:
 
 Reasoning models that emit a separate `thinking` stream are supported; if no
 final answer tokens are produced, the thinking text is used instead.
+
+## Logging and Errors
+
+Diagnostics go to **stderr** via Python's `logging` module; the summary and
+itinerary stay on **stdout**, so `--json` output is pipe-safe. Provider fallbacks
+(OSM, Wikipedia, Ollama) log a `WARNING` with the reason before switching to mock
+data or the template itinerary. Use `-v` to include debug details (and
+tracebacks) or `-q` to show only errors.
+
+Invalid CLI values (days < 1, negative budget, malformed `HH:MM` time) are
+rejected by argparse with a clear message. Unexpected failures are caught, logged
+once, and return a non-zero exit code; `Ctrl+C` exits with code 130.
 
 ## Testing
 

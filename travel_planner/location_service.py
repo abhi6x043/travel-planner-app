@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import random
 from typing import Protocol
 
 from .config import AppConfig
 from .models import Coordinates, Location, RouteInfo
+
+logger = logging.getLogger(__name__)
 
 EARTH_RADIUS_KM = 6371.0088
 
@@ -147,10 +150,12 @@ class LocationService:
             try:
                 coordinates = geocode_place(name, config.request_timeout)
             except Exception as exc:
-                print(
-                    f"[source] could not geocode '{name}' ({exc}); "
-                    f"using configured coordinates"
+                logger.warning(
+                    "could not geocode '%s' (%s); using configured coordinates",
+                    name,
+                    exc,
                 )
+                logger.debug("source geocoding failure details", exc_info=True)
                 coordinates = Coordinates(config.user_lat, config.user_lon)
         return Location(name=name, coordinates=coordinates)
 
@@ -160,6 +165,7 @@ class LocationService:
         except Exception as exc:
             if self.provider is self._fallback:
                 raise
+            logger.warning("live provider failed (%s); using mock estimate", exc)
+            logger.debug("routing failure details", exc_info=True)
             route = self._fallback.route(self.source, destination_name)
-            print(f"[location] live provider failed ({exc}); using mock estimate")
             return route

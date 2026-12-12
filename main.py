@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import logging
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -22,19 +23,65 @@ from travel_planner.utils import (
     rupees,
 )
 
+logger = logging.getLogger("travel_planner.cli")
+
+
+def setup_logging(verbose: bool = False, quiet: bool = False) -> None:
+    level = logging.DEBUG if verbose else logging.ERROR if quiet else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format="[%(levelname)s] %(name)s: %(message)s",
+        stream=sys.stderr,
+        force=True,
+    )
+
+
+def _positive_int(value: str) -> int:
+    try:
+        parsed = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected an integer, got '{value}'") from exc
+    if parsed < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return parsed
+
+
+def _non_negative_float(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"expected a number, got '{value}'") from exc
+    if parsed < 0:
+        raise argparse.ArgumentTypeError("must not be negative")
+    return parsed
+
+
+def _time_value(value: str) -> str:
+    try:
+        datetime.strptime(value.strip(), "%H:%M")
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a time as HH:MM (24h)") from exc
+    return value
+
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="AI road-trip itinerary planner")
     parser.add_argument("destination", nargs="?", help="Destination city or place name")
-    parser.add_argument("--days", type=int, help="Suggested days of stay (auto if omitted)")
-    parser.add_argument("--start", help="Departure time in HH:MM (24h)")
+    parser.add_argument(
+        "--days", type=_positive_int, help="Suggested days of stay (auto if omitted)"
+    )
+    parser.add_argument(
+        "--start", type=_time_value, help="Departure time in HH:MM (24h)"
+    )
     parser.add_argument(
         "--date",
         metavar="YYYY-MM-DD",
         help="Start date (default tomorrow; past dates fall back to tomorrow)",
     )
-    parser.add_argument("--people", type=int, help="Number of travellers")
-    parser.add_argument("--budget", type=float, help="Maximum budget in Rs.")
+    parser.add_argument("--people", type=_positive_int, help="Number of travellers")
+    parser.add_argument(
+        "--budget", type=_non_negative_float, help="Maximum budget in Rs."
+    )
     parser.add_argument(
         "--set-source", help="Source place name or 'lat,lon' (default from config)"
     )
@@ -50,6 +97,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--model", help="Model name for the ollama provider")
     parser.add_argument("--show-prompt", action="store_true", help="Print the LLM prompt")
     parser.add_argument("--json", action="store_true", help="Print structured context as JSON")
+    parser.add_argument(
+        "-v", "--verbose", action="store_true", help="Show debug logging"
+    )
+    parser.add_argument(
+        "-q", "--quiet", action="store_true", help="Only show errors"
+    )
     return parser.parse_args(argv)
 
 
@@ -78,7 +131,9 @@ def resolve_start_date_arg(value: str | None) -> date:
         requested = None
     if requested is None or requested <= date.today():
         resolved = resolve_start_date(None)
-        print(f"[date] '{value}' is not a future date; using {resolved.isoformat()}")
+        logger.warning(
+            "'%s' is not a future date; using %s", value, resolved.isoformat()
+        )
         return resolved
     return requested
 
@@ -238,41 +293,63 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(line_buffering=True)
     except AttributeError:
         pass
+
     args = parse_args(argv)
-    destination = args.destination
-    if not destination:
+    setup_logging(args.verbose, args.quiet)
+
+    try:
+        destination = args.destination
+        if not destination:
+            try:
+                destination = input("Destination: ").strip()
+            except EOFError:
+                destination = ""
+        if not destination:
+            logger.error("a destination is required")
+            return 2
+
+        config = apply_overrides(load_config(), args)
+        logger.debug(
+            "providers: location=%s enrichment=%s ai=%s model=%s",
+            config.location_provider,
+            config.enrichment_provider,
+            config.ai_provider,
+            config.ollama_model,
+        )
+        start_date = resolve_start_date_arg(args.date)
+        context = build_context(
+            config, destination, args.days, args.budget, args.set_source, start_date
+        )
+
+        if args.json:
+            print(json.dumps(context_as_dict(context), indent=2))
+            return 0
+
+        print_summary(context)
+        print_budget_status(context)
+
+        if args.show_prompt:
+            print("--- PROMPT ---")
+            print(build_prompt(context))
+            print("--- END PROMPT ---\n")
+
+        planner = AIPlanner(config)
+        itinerary = planner.plan(context)
+        print(itinerary)
         try:
-            destination = input("Destination: ").strip()
-        except EOFError:
-            destination = ""
-    if not destination:
-        print("A destination is required.", file=sys.stderr)
-        return 2
-
-    config = apply_overrides(load_config(), args)
-    start_date = resolve_start_date_arg(args.date)
-    context = build_context(
-        config, destination, args.days, args.budget, args.set_source, start_date
-    )
-
-    if args.json:
-        print(json.dumps(context_as_dict(context), indent=2))
+            path = write_itinerary(context, itinerary, planner.model_used)
+        except OSError as exc:
+            logger.error("could not save itinerary to disk: %s", exc)
+            return 1
+        logger.info("itinerary saved to %s", path)
         return 0
-
-    print_summary(context)
-    print_budget_status(context)
-
-    if args.show_prompt:
-        print("--- PROMPT ---")
-        print(build_prompt(context))
-        print("--- END PROMPT ---\n")
-
-    planner = AIPlanner(config)
-    itinerary = planner.plan(context)
-    print(itinerary)
-    path = write_itinerary(context, itinerary, planner.model_used)
-    print(f"\n[itinerary] saved to {path}")
-    return 0
+    except KeyboardInterrupt:
+        logger.warning("interrupted by user")
+        return 130
+    except Exception as exc:
+        logger.error("could not build plan: %s", exc)
+        logger.debug("failure details", exc_info=True)
+        return 1
 
 
 if __name__ == "__main__":

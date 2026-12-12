@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Protocol
 
 from .config import AppConfig
 from .models import PlanContext
 from .utils import approx_rupees
+
+logger = logging.getLogger(__name__)
 
 
 def build_prompt(context: PlanContext) -> str:
@@ -194,10 +197,11 @@ class OllamaItineraryGenerator:
 
         if available:
             chosen = min(available, key=lambda m: m.get("size", 0))["name"]
-            print(
-                f"[ai] model '{self.model}' not found; using '{chosen}' "
-                f"(smallest installed; override with --model)",
-                flush=True,
+            logger.warning(
+                "model '%s' not found; using '%s' (smallest installed; "
+                "override with --model)",
+                self.model,
+                chosen,
             )
             return chosen
 
@@ -210,7 +214,7 @@ class OllamaItineraryGenerator:
 
         model = self._resolve_model()
         self.used_model = model
-        print(f"[ai] generating with Ollama model '{model}'...", flush=True)
+        logger.info("generating with Ollama model '%s'...", model)
         chunks: list[str] = []
         thinking: list[str] = []
         with requests.post(
@@ -259,7 +263,7 @@ class LlamaCppItineraryGenerator:
     def generate(self, prompt: str, context: PlanContext) -> str:
         import requests
 
-        print(f"[ai] generating with llama.cpp at {self.url}...", flush=True)
+        logger.info("generating with llama.cpp at %s...", self.url)
         try:
             response = requests.post(
                 f"{self.url}/v1/chat/completions",
@@ -272,7 +276,10 @@ class LlamaCppItineraryGenerator:
             )
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"].strip()
-        except Exception:
+        except Exception as exc:
+            logger.debug(
+                "llama.cpp chat completions failed, trying /completion: %s", exc
+            )
             response = requests.post(
                 f"{self.url}/completion",
                 json={"prompt": prompt, "n_predict": self.max_tokens},
@@ -312,6 +319,9 @@ class AIPlanner:
             self.model_used = getattr(self.generator, "used_model", self.config.ai_provider)
             return text
         except Exception as exc:
-            print(f"[ai] provider failed ({exc}); falling back to template itinerary")
+            logger.warning(
+                "provider failed (%s); falling back to template itinerary", exc
+            )
+            logger.debug("provider failure details", exc_info=True)
             self.model_used = self._mock.used_model
             return self._mock.generate(prompt, context)

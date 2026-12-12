@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import random
 from typing import List
 
 from .config import AppConfig
 from .models import Attraction
+
+logger = logging.getLogger(__name__)
 
 _CATEGORIES = [
     ("Viewpoint", 1.5),
@@ -120,10 +123,13 @@ class DestinationEnricher:
             if attractions:
                 return attractions
             if self.provider is not self._mock:
-                print(
-                    f"[enrichment] live provider returned no attractions for "
-                    f"{destination}; using mock data"
+                logger.warning(
+                    "live provider returned no attractions for %s; using mock data",
+                    destination,
                 )
         except Exception as exc:
-            print(f"[enrichment] live provider failed ({exc}); using mock data")
+            logger.warning(
+                "live provider failed (%s); using mock data", exc
+            )
+            logger.debug("enrichment failure details", exc_info=True)
         return self._mock.get_attractions(destination)
