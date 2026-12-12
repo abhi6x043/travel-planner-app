@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from travel_planner.ai_planner import AIPlanner, build_prompt
@@ -18,6 +18,7 @@ from travel_planner.utils import (
     day_offset_label,
     format_datetime,
     parse_time,
+    resolve_start_date,
     rupees,
 )
 
@@ -27,6 +28,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("destination", nargs="?", help="Destination city or place name")
     parser.add_argument("--days", type=int, help="Suggested days of stay (auto if omitted)")
     parser.add_argument("--start", help="Departure time in HH:MM (24h)")
+    parser.add_argument(
+        "--date",
+        metavar="YYYY-MM-DD",
+        help="Start date (default tomorrow; past dates fall back to tomorrow)",
+    )
     parser.add_argument("--people", type=int, help="Number of travellers")
     parser.add_argument("--budget", type=float, help="Maximum budget in Rs.")
     parser.add_argument(
@@ -63,12 +69,27 @@ def apply_overrides(config: AppConfig, args: argparse.Namespace) -> AppConfig:
     return config
 
 
+def resolve_start_date_arg(value: str | None) -> date:
+    if not value:
+        return resolve_start_date(None)
+    try:
+        requested = datetime.strptime(value.strip(), "%Y-%m-%d").date()
+    except ValueError:
+        requested = None
+    if requested is None or requested <= date.today():
+        resolved = resolve_start_date(None)
+        print(f"[date] '{value}' is not a future date; using {resolved.isoformat()}")
+        return resolved
+    return requested
+
+
 def build_context(
     config: AppConfig,
     destination: str,
     days: int | None,
     budget: float | None = None,
     source: str | None = None,
+    start_date: date | None = None,
 ) -> PlanContext:
     location_service = LocationService(config, source)
     route = location_service.route_to(destination)
@@ -84,7 +105,9 @@ def build_context(
     finance = FinanceCalculator(config)
     costs = finance.estimate(route.distance_km, days, config.people, round_trip=True)
 
-    start_dt = parse_time(config.default_start_time)
+    start_dt = parse_time(
+        config.default_start_time, start_date or resolve_start_date(None)
+    )
     arrival_dt = add_hours(start_dt, route.duration_hours)
     return_dt = add_hours(arrival_dt + timedelta(days=days), route.duration_hours)
 
@@ -227,8 +250,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     config = apply_overrides(load_config(), args)
+    start_date = resolve_start_date_arg(args.date)
     context = build_context(
-        config, destination, args.days, args.budget, args.set_source
+        config, destination, args.days, args.budget, args.set_source, start_date
     )
 
     if args.json:

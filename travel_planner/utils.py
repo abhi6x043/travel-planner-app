@@ -1,11 +1,23 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 
-def parse_time(value: str) -> datetime:
+def resolve_start_date(value: str | None, today: date | None = None) -> date:
+    today = today or date.today()
+    next_day = today + timedelta(days=1)
+    if not value:
+        return next_day
+    try:
+        parsed = datetime.strptime(value.strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return next_day
+    return parsed if parsed > today else next_day
+
+
+def parse_time(value: str, on: date | None = None) -> datetime:
     parsed = datetime.strptime(value.strip(), "%H:%M").time()
-    return datetime.combine(datetime.now().date(), parsed)
+    return datetime.combine(on or date.today(), parsed)
 
 
 def add_hours(base: datetime, hours: float) -> datetime:

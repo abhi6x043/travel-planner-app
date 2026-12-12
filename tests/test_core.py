@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from datetime import date, datetime
 
 from travel_planner.ai_planner import MockItineraryGenerator, build_prompt
 from travel_planner.config import AppConfig
@@ -12,6 +13,7 @@ from travel_planner.location_service import (
     parse_coordinates,
 )
 from travel_planner.models import Coordinates, Location
+from travel_planner.utils import parse_time, resolve_start_date
 from main import build_context
 
 
@@ -49,6 +51,31 @@ class MockLocationTests(unittest.TestCase):
         route = provider.route(source, "Ooty")
         self.assertGreater(route.distance_km, 0)
         self.assertGreater(route.duration_hours, 0)
+
+
+class StartDateTests(unittest.TestCase):
+    def test_default_is_tomorrow(self) -> None:
+        today = date(2026, 12, 12)
+        self.assertEqual(resolve_start_date(None, today), date(2026, 12, 13))
+
+    def test_future_date_is_kept(self) -> None:
+        today = date(2026, 12, 12)
+        self.assertEqual(resolve_start_date("2026-12-20", today), date(2026, 12, 20))
+
+    def test_past_date_falls_back_to_tomorrow(self) -> None:
+        today = date(2026, 12, 12)
+        self.assertEqual(resolve_start_date("2026-12-01", today), date(2026, 12, 13))
+
+    def test_today_falls_back_to_tomorrow(self) -> None:
+        today = date(2026, 12, 12)
+        self.assertEqual(resolve_start_date("2026-12-12", today), date(2026, 12, 13))
+
+    def test_invalid_date_falls_back_to_tomorrow(self) -> None:
+        today = date(2026, 12, 12)
+        self.assertEqual(resolve_start_date("not-a-date", today), date(2026, 12, 13))
+
+    def test_parse_time_uses_given_date(self) -> None:
+        self.assertEqual(parse_time("08:00", date(2030, 1, 2)), datetime(2030, 1, 2, 8, 0))
 
 
 class SourceOverrideTests(unittest.TestCase):
@@ -163,6 +190,10 @@ class PlannerTests(unittest.TestCase):
         context = build_context(self.config, "Coorg", 2, budget=1.0)
         prompt = build_prompt(context)
         self.assertIn("NOT sufficient", prompt)
+
+    def test_build_context_uses_start_date(self) -> None:
+        context = build_context(self.config, "Coorg", 1, start_date=date(2030, 1, 2))
+        self.assertIn("2030", context.start_time)
 
 
 if __name__ == "__main__":

@@ -75,6 +75,9 @@ python3 main.py Coorg
 # Set trip length and departure
 python3 main.py Goa --days 3 --start 06:30 --people 3
 
+# Pick a future start date (default is tomorrow)
+python3 main.py Goa --date 2026-12-20 --start 06:30
+
 # Plan within a budget (warns if not possible)
 python3 main.py Coorg --budget 12000
 
@@ -100,6 +103,10 @@ python3 main.py Hampi --show-prompt
 
 If no destination is given, the app prompts for one.
 
+Departure defaults to tomorrow at 08:00 (`TP_START_TIME`). Use `--date` to pick
+a future start date; if the date is today, in the past, or malformed, the
+planner falls back to tomorrow and logs a notice.
+
 Each run (except `--json`) also saves the itinerary to
 `itinerary/<Destination>-<Model>-<YYYYMMDD-HHMMSS>.md`, e.g.
 `itinerary/Coorg-ollama-20261212-181628.md`. The saved file is the generated
@@ -120,6 +127,7 @@ suggest trims.
 | `destination` | Destination city or place name |
 | `--days N` | Days of stay (auto-computed from attractions if omitted) |
 | `--start HH:MM` | Departure time (24h) |
+| `--date YYYY-MM-DD` | Start date (default tomorrow; today/past/invalid dates fall back to tomorrow) |
 | `--people N` | Number of travellers |
 | `--budget N` | Maximum budget in Rs. (warns and reports the least possible if exceeded) |
 | `--set-source PLACE\|LAT,LON` | Override the origin (geocoded name or coordinates) |
