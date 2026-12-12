@@ -12,7 +12,7 @@ deterministic mocks (with a logged message) when a service is unavailable.
 
 - Deterministic mock routing (distance, driving time, destination coordinates)
 - Real routing via OpenStreetMap (Nominatim geocoding + OSRM directions)
-- Budget estimate: fuel (round trip), food and hotel for two travellers
+- Budget estimate: fuel (round trip), food, and hotel per night for two travellers
 - Attraction discovery via mock data or the Wikipedia API
 - Itinerary generation via Ollama, llama.cpp, or an offline template fallback
 - Structured JSON output for integration with other tools
@@ -130,7 +130,7 @@ environment variables:
 | `TP_FUEL_PRICE` | `107.0` | Fuel price per litre (Rs.) |
 | `TP_FOOD_PER_MEAL` | `150.0` | Food cost per person per meal (Rs.) |
 | `TP_MEALS_PER_DAY` | `3` | Meals per day |
-| `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per day, 2 beds (Rs.) |
+| `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per night, 2 beds (Rs.) |
 | `TP_HOTEL_BEDS` | `2` | Beds per room |
 | `TP_BUDGET_BUFFER` | `0.10` | Contingency buffer added to the total (fraction) |
 | `TP_SIGHTSEEING_HOURS` | `6.0` | Sightseeing hours per day |
@@ -145,10 +145,12 @@ environment variables:
 | `TP_AI_TIMEOUT` | `300.0` | Read timeout per streamed LLM chunk (seconds) |
 | `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
 
-The fuel estimate covers the round trip (`distance * 2`); food and hotel scale
-with trip days. The console and prompt show approximate costs rounded up to the
-next Rs. 100, plus a contingency buffer (`TP_BUDGET_BUFFER`, default 10%) on the
-subtotal, and a final total estimate including that buffer.
+The fuel estimate covers the round trip (`distance * 2`). Food scales with trip
+days. Hotel is charged per **night** (check-in at noon, check-out noon next day),
+so a stay of `N` days has `N - 1` nights and a one-day trip has no hotel cost.
+The console and prompt show approximate costs rounded up to the next Rs. 100,
+plus a contingency buffer (`TP_BUDGET_BUFFER`, default 10%) on the subtotal, and
+a final total estimate including that buffer.
 
 ## Project Structure
 

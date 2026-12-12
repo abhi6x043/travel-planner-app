@@ -108,7 +108,12 @@ def print_summary(context: PlanContext) -> None:
     print("-" * 60)
     print(f"Fuel  (round trip): {approx_rupees(costs.fuel_cost_rounded)}")
     print(f"Food              : {approx_rupees(costs.food_cost_rounded)}")
-    print(f"Hotel             : {approx_rupees(costs.hotel_cost_rounded)}")
+    if costs.nights:
+        night_word = "night" if costs.nights == 1 else "nights"
+        hotel_label = f"Hotel ({costs.nights} {night_word})"
+        print(f"{hotel_label:<18}: {approx_rupees(costs.hotel_cost_rounded)}")
+    else:
+        print(f"{'Hotel':<18}: not needed (day trip)")
     buffer_label = f"Buffer ({costs.buffer_percent:.0%})"
     print(f"{buffer_label:<18}: {approx_rupees(costs.buffer_cost)}")
     print(f"TOTAL ESTIMATE    : {approx_rupees(costs.total_estimate)}")

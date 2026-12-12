@@ -61,6 +61,17 @@ class FinanceTests(unittest.TestCase):
         )
         result = FinanceCalculator(config).estimate(100.0, trip_days=2, people=2)
         self.assertAlmostEqual(result.food_cost, 2 * 3 * 2 * 150.0, places=6)
+        self.assertEqual(result.nights, 1)
+        self.assertAlmostEqual(result.hotel_cost, 1 * 2000.0, places=6)
+
+    def test_day_trip_has_no_hotel(self) -> None:
+        result = FinanceCalculator(AppConfig()).estimate(100.0, trip_days=1)
+        self.assertEqual(result.nights, 0)
+        self.assertEqual(result.hotel_cost, 0.0)
+
+    def test_nights_are_days_minus_one(self) -> None:
+        result = FinanceCalculator(AppConfig()).estimate(100.0, trip_days=3)
+        self.assertEqual(result.nights, 2)
         self.assertAlmostEqual(result.hotel_cost, 2 * 2000.0, places=6)
 
     def test_total_is_sum(self) -> None:
@@ -81,8 +92,8 @@ class FinanceTests(unittest.TestCase):
         )
         self.assertEqual(result.fuel_cost_rounded, 2200.0)
         self.assertEqual(result.food_cost_rounded, 900.0)
-        self.assertEqual(result.hotel_cost_rounded, 2000.0)
-        self.assertEqual(result.buffer_cost, 600.0)
+        self.assertEqual(result.hotel_cost_rounded, 0.0)
+        self.assertEqual(result.buffer_cost, 400.0)
         self.assertEqual(result.total_estimate, subtotal + result.buffer_cost)
 
     def test_suggested_days(self) -> None:

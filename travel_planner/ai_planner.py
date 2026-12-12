@@ -14,6 +14,14 @@ def build_prompt(context: PlanContext) -> str:
         for a in context.attractions
     )
     costs = context.costs
+    if costs.nights:
+        night_word = "night" if costs.nights == 1 else "nights"
+        hotel_line = (
+            f"- Hotel: {approx_rupees(costs.hotel_cost_rounded)} "
+            f"for {costs.nights} {night_word}"
+        )
+    else:
+        hotel_line = "- Hotel: none (day trip, no overnight stay)"
     return f"""You are an expert travel planner. Create a detailed, practical road-trip itinerary.
 
 Trip details:
@@ -25,11 +33,12 @@ Trip details:
 - Departure time: {context.start_time}
 - Estimated arrival: {context.arrival_time}
 - Suggested days of stay: {context.suggested_days}
+- Overnight hotel nights: {costs.nights}
 
 Budget estimate (approximate, rounded up to the next Rs. 100, including a {costs.buffer_percent:.0%} buffer):
 - Fuel: {approx_rupees(costs.fuel_cost_rounded)} ({costs.fuel_litres:.2f} litres at {costs.details['fuel_price_per_litre']:g}/L, {costs.details['fuel_kmpl']:g} kmpl)
 - Food: {approx_rupees(costs.food_cost_rounded)}
-- Hotel: {approx_rupees(costs.hotel_cost_rounded)}
+{hotel_line}
 - Buffer ({costs.buffer_percent:.0%}): {approx_rupees(costs.buffer_cost)}
 - Total estimate (with buffer): {approx_rupees(costs.total_estimate)}
 
@@ -90,13 +99,22 @@ class MockItineraryGenerator:
             "BUDGET (approximate)",
             f"  Fuel:   {approx_rupees(costs.fuel_cost_rounded)}",
             f"  Food:   {approx_rupees(costs.food_cost_rounded)}",
-            f"  Hotel:  {approx_rupees(costs.hotel_cost_rounded)}",
+            (
+                f"  Hotel:  {approx_rupees(costs.hotel_cost_rounded)} "
+                f"({costs.nights} night{'s' if costs.nights != 1 else ''})"
+                if costs.nights
+                else "  Hotel:  not needed (day trip)"
+            ),
             f"  Buffer ({costs.buffer_percent:.0%}): {approx_rupees(costs.buffer_cost)}",
             f"  TOTAL ESTIMATE: {approx_rupees(costs.total_estimate)}",
             "",
             "TIPS",
             "  - Prefer daylight driving on unfamiliar roads.",
-            "  - Book accommodation ahead during peak season.",
+            (
+                "  - Book accommodation ahead during peak season."
+                if costs.nights
+                else "  - Start early to fit sightseeing into a single day."
+            ),
             f"  - Return departure should allow ~{context.route.duration_hours:g} h of driving; plan to arrive by {context.return_time}.",
         ]
         return "\n".join(lines)

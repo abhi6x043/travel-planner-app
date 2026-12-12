@@ -55,6 +55,7 @@ class CostBreakdown:
     buffer_percent: float
     people: int
     trip_days: int
+    nights: int
     details: Dict[str, float] = field(default_factory=dict)
 
     def as_dict(self) -> Dict[str, object]:
@@ -73,6 +74,7 @@ class CostBreakdown:
             "buffer_percent": self.buffer_percent,
             "people": self.people,
             "trip_days": self.trip_days,
+            "nights": self.nights,
             "details": {k: round(v, 2) for k, v in self.details.items()},
         }
 

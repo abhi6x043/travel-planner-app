@@ -43,7 +43,8 @@ class FinanceCalculator:
         meals = trip_days * cfg.meals_per_day * people
         food_cost = meals * cfg.food_per_person_per_meal
 
-        hotel_cost = trip_days * cfg.hotel_per_day
+        nights = max(0, trip_days - 1)
+        hotel_cost = nights * cfg.hotel_per_day
 
         total = fuel_cost + food_cost + hotel_cost
 
@@ -68,8 +69,10 @@ class FinanceCalculator:
             buffer_percent=cfg.budget_buffer_percent,
             people=people,
             trip_days=trip_days,
+            nights=nights,
             details={
                 "meals": meals,
+                "nights": float(nights),
                 "fuel_distance_km": fuel_distance_km,
                 "round_trip": 1.0 if round_trip else 0.0,
                 "fuel_price_per_litre": cfg.fuel_price_per_litre,
