@@ -3,7 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import timedelta
+from datetime import datetime, timedelta
+from pathlib import Path
 
 from travel_planner.ai_planner import AIPlanner, build_prompt
 from travel_planner.config import AppConfig, load_config
@@ -113,6 +114,53 @@ def print_summary(context: PlanContext) -> None:
     print()
 
 
+def _safe_slug(value: str) -> str:
+    cleaned = "".join(
+        c if c.isalnum() or c in (" ", "-", "_") else "_" for c in value
+    ).strip()
+    return cleaned.replace(" ", "_") or "trip"
+
+
+def summary_markdown(context: PlanContext) -> str:
+    costs = context.costs
+    return "\n".join(
+        [
+            f"# Trip: {context.source_label} -> {context.destination.name}",
+            "",
+            f"- **One-way distance:** {context.route.distance_km:g} km",
+            f"- **Driving time:** {context.route.duration_hours:g} h each way",
+            f"- **Travellers:** {context.people}",
+            f"- **Suggested stay:** {context.suggested_days} day(s)",
+            f"- **Depart:** {context.start_time}",
+            f"- **Arrive:** {context.arrival_time}",
+            f"- **Expected return:** {context.return_time}",
+            "",
+            "## Budget",
+            "",
+            "| Item | Cost |",
+            "| --- | --- |",
+            f"| Fuel (round trip) | {rupees(costs.fuel_cost)} |",
+            f"| Food | {rupees(costs.food_cost)} |",
+            f"| Hotel | {rupees(costs.hotel_cost)} |",
+            f"| **Total** | **{rupees(costs.total_cost)}** |",
+        ]
+    )
+
+
+def write_itinerary(context: PlanContext, itinerary: str, model_name: str) -> Path:
+    directory = Path("itinerary")
+    directory.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    filename = (
+        f"{_safe_slug(context.destination.name)}-"
+        f"{_safe_slug(model_name)}-{timestamp}.md"
+    )
+    path = directory / filename
+    content = f"{summary_markdown(context)}\n\n---\n\n{itinerary.rstrip()}\n"
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
 def context_as_dict(context: PlanContext) -> dict:
     return {
         "destination": {
@@ -176,7 +224,10 @@ def main(argv: list[str] | None = None) -> int:
         print("--- END PROMPT ---\n")
 
     planner = AIPlanner(config)
-    print(planner.plan(context))
+    itinerary = planner.plan(context)
+    print(itinerary)
+    path = write_itinerary(context, itinerary, planner.model_used)
+    print(f"\n[itinerary] saved to {path}")
     return 0
 
 

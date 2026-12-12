@@ -57,6 +57,12 @@ python3 main.py Hampi --show-prompt
 
 If no destination is given, the app prompts for one.
 
+Each run (except `--json`) also saves the itinerary to
+`itinerary/<Destination>-<Model>-<YYYYMMDD-HHMMSS>.md`, e.g.
+`itinerary/Coorg-ollama-20261212-181628.md`. The saved file starts with a
+trip summary and budget table, followed by the generated itinerary. The model
+name is the one actually used (`template` for the mock/fallback itinerary).
+
 ## CLI Options
 
 | Flag | Description |

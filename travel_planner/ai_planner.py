@@ -48,6 +48,8 @@ class ItineraryGenerator(Protocol):
 
 
 class MockItineraryGenerator:
+    used_model = "template"
+
     def generate(self, prompt: str, context: PlanContext) -> str:
         costs = context.costs
         lines = [
@@ -109,6 +111,7 @@ class OllamaItineraryGenerator:
         self.model = model
         self.timeout = timeout
         self.max_tokens = max_tokens
+        self.used_model = model
 
     def _resolve_model(self) -> str:
         import requests
@@ -150,6 +153,7 @@ class OllamaItineraryGenerator:
         import requests
 
         model = self._resolve_model()
+        self.used_model = model
         print(f"[ai] generating with Ollama model '{model}'...", flush=True)
         chunks: list[str] = []
         thinking: list[str] = []
@@ -194,6 +198,7 @@ class LlamaCppItineraryGenerator:
         self.url = url.rstrip("/")
         self.timeout = timeout
         self.max_tokens = max_tokens
+        self.used_model = "llamacpp"
 
     def generate(self, prompt: str, context: PlanContext) -> str:
         import requests
@@ -242,11 +247,15 @@ class AIPlanner:
         self.config = config
         self.generator = build_generator(config)
         self._mock = MockItineraryGenerator()
+        self.model_used = config.ai_provider
 
     def plan(self, context: PlanContext) -> str:
         prompt = build_prompt(context)
         try:
-            return self.generator.generate(prompt, context)
+            text = self.generator.generate(prompt, context)
+            self.model_used = getattr(self.generator, "used_model", self.config.ai_provider)
+            return text
         except Exception as exc:
             print(f"[ai] provider failed ({exc}); falling back to template itinerary")
+            self.model_used = self._mock.used_model
             return self._mock.generate(prompt, context)
