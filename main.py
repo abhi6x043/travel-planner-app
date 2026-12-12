@@ -30,6 +30,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--people", type=int, help="Number of travellers")
     parser.add_argument("--budget", type=float, help="Maximum budget in Rs.")
     parser.add_argument(
+        "--set-source", help="Source place name or 'lat,lon' (default from config)"
+    )
+    parser.add_argument(
         "--location-provider", choices=["mock", "osm"], help="Distance/time data source"
     )
     parser.add_argument(
@@ -61,9 +64,13 @@ def apply_overrides(config: AppConfig, args: argparse.Namespace) -> AppConfig:
 
 
 def build_context(
-    config: AppConfig, destination: str, days: int | None, budget: float | None = None
+    config: AppConfig,
+    destination: str,
+    days: int | None,
+    budget: float | None = None,
+    source: str | None = None,
 ) -> PlanContext:
-    location_service = LocationService(config)
+    location_service = LocationService(config, source)
     route = location_service.route_to(destination)
 
     enricher = DestinationEnricher(config)
@@ -220,7 +227,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     config = apply_overrides(load_config(), args)
-    context = build_context(config, destination, args.days, args.budget)
+    context = build_context(
+        config, destination, args.days, args.budget, args.set_source
+    )
 
     if args.json:
         print(json.dumps(context_as_dict(context), indent=2))

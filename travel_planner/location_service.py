@@ -20,6 +20,35 @@ def haversine_km(a: Coordinates, b: Coordinates) -> float:
     return 2 * EARTH_RADIUS_KM * math.asin(math.sqrt(h))
 
 
+def parse_coordinates(value: str) -> Coordinates | None:
+    parts = value.split(",")
+    if len(parts) != 2:
+        return None
+    try:
+        lat, lon = float(parts[0]), float(parts[1])
+    except ValueError:
+        return None
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return None
+    return Coordinates(lat, lon)
+
+
+def geocode_place(name: str, timeout: float = 20.0) -> Coordinates:
+    import requests
+
+    response = requests.get(
+        "https://nominatim.openstreetmap.org/search",
+        params={"q": name, "format": "json", "limit": 1},
+        headers={"User-Agent": "travel-planner/0.1 (educational project)"},
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    results = response.json()
+    if not results:
+        raise LookupError(f"Could not geocode location: {name}")
+    return Coordinates(float(results[0]["lat"]), float(results[0]["lon"]))
+
+
 def _move_coordinates(origin: Coordinates, distance_km: float, bearing_deg: float) -> Coordinates:
     angular = distance_km / EARTH_RADIUS_KM
     bearing = math.radians(bearing_deg)
@@ -65,19 +94,7 @@ class OsmLocationProvider:
         self.timeout = timeout
 
     def _geocode(self, name: str) -> Coordinates:
-        import requests
-
-        response = requests.get(
-            "https://nominatim.openstreetmap.org/search",
-            params={"q": name, "format": "json", "limit": 1},
-            headers={"User-Agent": "travel-planner/0.1 (educational project)"},
-            timeout=self.timeout,
-        )
-        response.raise_for_status()
-        results = response.json()
-        if not results:
-            raise LookupError(f"Could not geocode destination: {name}")
-        return Coordinates(float(results[0]["lat"]), float(results[0]["lon"]))
+        return geocode_place(name, self.timeout)
 
     def _route(self, source: Coordinates, dest: Coordinates) -> tuple[float, float]:
         import requests
@@ -107,17 +124,35 @@ class OsmLocationProvider:
 
 
 class LocationService:
-    def __init__(self, config: AppConfig) -> None:
+    def __init__(self, config: AppConfig, source: str | None = None) -> None:
         self.config = config
-        self.source = Location(
-            name=config.user_label,
-            coordinates=Coordinates(config.user_lat, config.user_lon),
-        )
+        self.source = self._resolve_source(config, source)
         if config.location_provider == "osm":
             self.provider: LocationProvider = OsmLocationProvider(config.request_timeout)
         else:
             self.provider = MockLocationProvider()
         self._fallback = MockLocationProvider()
+
+    @staticmethod
+    def _resolve_source(config: AppConfig, source: str | None) -> Location:
+        if not source:
+            return Location(
+                name=config.user_label,
+                coordinates=Coordinates(config.user_lat, config.user_lon),
+            )
+
+        name = source.strip()
+        coordinates = parse_coordinates(name)
+        if coordinates is None:
+            try:
+                coordinates = geocode_place(name, config.request_timeout)
+            except Exception as exc:
+                print(
+                    f"[source] could not geocode '{name}' ({exc}); "
+                    f"using configured coordinates"
+                )
+                coordinates = Coordinates(config.user_lat, config.user_lon)
+        return Location(name=name, coordinates=coordinates)
 
     def route_to(self, destination_name: str) -> RouteInfo:
         try:

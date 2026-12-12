@@ -78,6 +78,10 @@ python3 main.py Goa --days 3 --start 06:30 --people 3
 # Plan within a budget (warns if not possible)
 python3 main.py Coorg --budget 12000
 
+# Start from a different origin (geocoded name or explicit lat,lon)
+python3 main.py Coorg --set-source "Kochi"
+python3 main.py Coorg --set-source "9.9312,76.2673"
+
 # Force offline mock data and template itinerary
 python3 main.py Ooty --location-provider mock --enrichment-provider mock --ai-provider mock
 
@@ -118,6 +122,7 @@ suggest trims.
 | `--start HH:MM` | Departure time (24h) |
 | `--people N` | Number of travellers |
 | `--budget N` | Maximum budget in Rs. (warns and reports the least possible if exceeded) |
+| `--set-source PLACE\|LAT,LON` | Override the origin (geocoded name or coordinates) |
 | `--location-provider` | `osm` (default) or `mock` |
 | `--enrichment-provider` | `wikipedia` (default) or `mock` |
 | `--ai-provider` | `ollama` (default), `llamacpp`, or `mock` |
@@ -154,6 +159,9 @@ environment variables:
 | `TP_REQUEST_TIMEOUT` | `20.0` | HTTP timeout (seconds) |
 | `TP_AI_TIMEOUT` | `300.0` | Read timeout per streamed LLM chunk (seconds) |
 | `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
+
+`TP_USER_LABEL`/`TP_USER_LAT`/`TP_USER_LON` set the default origin; override it
+per run with `--set-source`.
 
 The fuel estimate covers the round trip (`distance * 2`). Food scales with trip
 days. Hotel is charged per **night** (check-in at noon, check-out noon next day),

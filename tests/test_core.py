@@ -5,7 +5,12 @@ import unittest
 from travel_planner.ai_planner import MockItineraryGenerator, build_prompt
 from travel_planner.config import AppConfig
 from travel_planner.finance_calculator import FinanceCalculator, suggested_days
-from travel_planner.location_service import MockLocationProvider, haversine_km
+from travel_planner.location_service import (
+    LocationService,
+    MockLocationProvider,
+    haversine_km,
+    parse_coordinates,
+)
 from travel_planner.models import Coordinates, Location
 from main import build_context
 
@@ -44,6 +49,26 @@ class MockLocationTests(unittest.TestCase):
         route = provider.route(source, "Ooty")
         self.assertGreater(route.distance_km, 0)
         self.assertGreater(route.duration_hours, 0)
+
+
+class SourceOverrideTests(unittest.TestCase):
+    def test_parse_coordinates(self) -> None:
+        self.assertEqual(parse_coordinates("12.5,77.5"), Coordinates(12.5, 77.5))
+        self.assertIsNone(parse_coordinates("Kochi"))
+        self.assertIsNone(parse_coordinates("200,0"))
+
+    def test_location_service_source_override(self) -> None:
+        config = AppConfig(location_provider="mock")
+        service = LocationService(config, "13.0,77.0")
+        self.assertEqual(service.source.name, "13.0,77.0")
+        self.assertEqual(service.source.coordinates, Coordinates(13.0, 77.0))
+        route = service.route_to("Coorg")
+        self.assertEqual(route.source.name, "13.0,77.0")
+
+    def test_build_context_source_override(self) -> None:
+        config = AppConfig(location_provider="mock", enrichment_provider="mock")
+        context = build_context(config, "Coorg", 1, source="13.0,77.0")
+        self.assertEqual(context.source_label, "13.0,77.0")
 
 
 class FinanceTests(unittest.TestCase):
