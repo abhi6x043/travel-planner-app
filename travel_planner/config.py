@@ -26,7 +26,7 @@ class AppConfig:
     ai_provider: str = "mock"
 
     ollama_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1"
+    ollama_model: str = "gemma4:e2b"
     llama_cpp_url: str = "http://localhost:8080"
     request_timeout: float = 20.0
     ai_timeout: float = 300.0
@@ -70,7 +70,7 @@ def load_config() -> AppConfig:
         enrichment_provider=_env("TP_ENRICHMENT_PROVIDER", "mock"),
         ai_provider=_env("TP_AI_PROVIDER", "mock"),
         ollama_url=_env("TP_OLLAMA_URL", "http://localhost:11434"),
-        ollama_model=_env("TP_OLLAMA_MODEL", "llama3.1"),
+        ollama_model=_env("TP_OLLAMA_MODEL", "gemma4:e2b"),
         llama_cpp_url=_env("TP_LLAMA_CPP_URL", "http://localhost:8080"),
         request_timeout=_env_float("TP_REQUEST_TIMEOUT", 20.0),
         ai_timeout=_env_float("TP_AI_TIMEOUT", 300.0),
