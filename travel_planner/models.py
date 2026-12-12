@@ -91,3 +91,4 @@ class PlanContext:
     return_time: str
     people: int
     costs: CostBreakdown
+    budget: float | None = None

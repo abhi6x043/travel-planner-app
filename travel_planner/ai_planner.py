@@ -22,6 +22,30 @@ def build_prompt(context: PlanContext) -> str:
         )
     else:
         hotel_line = "- Hotel: none (day trip, no overnight stay)"
+
+    budget_block = ""
+    budget_instruction = ""
+    if context.budget is not None:
+        estimate = costs.total_estimate
+        if estimate <= context.budget:
+            budget_block = (
+                f"- User budget: {approx_rupees(context.budget)} "
+                f"(estimate {approx_rupees(estimate)} fits within it)\n"
+            )
+            budget_instruction = (
+                "- Keep the plan within the user's budget and note that it fits.\n"
+            )
+        else:
+            budget_block = (
+                f"- User budget: {approx_rupees(context.budget)}\n"
+                f"- WARNING: the least possible estimate for this trip is "
+                f"{approx_rupees(estimate)}, so the budget is NOT sufficient\n"
+            )
+            budget_instruction = (
+                "- State clearly that the trip cannot be done within the user's "
+                "budget, report the least possible budget, and suggest what to trim.\n"
+            )
+
     return f"""You are an expert travel planner. Create a detailed, practical road-trip itinerary.
 
 Trip details:
@@ -34,7 +58,7 @@ Trip details:
 - Estimated arrival: {context.arrival_time}
 - Suggested days of stay: {context.suggested_days}
 - Overnight hotel nights: {costs.nights}
-
+{budget_block}
 Budget estimate (approximate, rounded up to the next Rs. 100, including a {costs.buffer_percent:.0%} buffer):
 - Fuel: {approx_rupees(costs.fuel_cost_rounded)} ({costs.fuel_litres:.2f} litres at {costs.details['fuel_price_per_litre']:g}/L, {costs.details['fuel_kmpl']:g} kmpl)
 - Food: {approx_rupees(costs.food_cost_rounded)}
@@ -50,7 +74,7 @@ Instructions:
 - Include start time, expected arrival, activities per day, suggested number of days, and expected return time.
 - Present the budget as a table of approximate costs (prefix values with ~), rounded up, and show the total estimate including the buffer.
 - Add practical tips (e.g. avoid night driving on unfamiliar roads).
-- Use clear headings and bullet points. Keep it concise but complete.
+{budget_instruction}- Use clear headings and bullet points. Keep it concise but complete.
 """
 
 
@@ -69,9 +93,20 @@ class MockItineraryGenerator:
             f"Departure: {context.start_time}  |  Arrival: {context.arrival_time}",
             f"Distance: {context.route.distance_km:g} km  |  Drive: {context.route.duration_hours:g} h (one way)",
             f"Recommended stay: {context.suggested_days} day(s)  |  Expected return: {context.return_time}",
-            "",
-            "PLACES & ACTIVITIES",
         ]
+        if context.budget is not None:
+            estimate = costs.total_estimate
+            if estimate <= context.budget:
+                lines.append(
+                    f"Budget: {approx_rupees(context.budget)} - within budget "
+                    f"({approx_rupees(estimate)} estimate)"
+                )
+            else:
+                lines.append(
+                    f"Budget: {approx_rupees(context.budget)} - NOT possible; "
+                    f"least possible {approx_rupees(estimate)}"
+                )
+        lines += ["", "PLACES & ACTIVITIES"]
         for index, attraction in enumerate(context.attractions, start=1):
             lines.append(
                 f"  {index}. {attraction.name} ({attraction.category}, ~{attraction.typical_hours:g}h)"

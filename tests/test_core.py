@@ -127,6 +127,18 @@ class PlannerTests(unittest.TestCase):
         self.assertIn("buffer", prompt.lower())
         self.assertIn(self.context.destination.name, prompt)
 
+    def test_budget_fits_in_context_and_prompt(self) -> None:
+        context = build_context(self.config, "Coorg", 2, budget=99999.0)
+        self.assertEqual(context.budget, 99999.0)
+        prompt = build_prompt(context)
+        self.assertIn("User budget", prompt)
+        self.assertIn("fits within", prompt)
+
+    def test_budget_too_low_warns_in_prompt(self) -> None:
+        context = build_context(self.config, "Coorg", 2, budget=1.0)
+        prompt = build_prompt(context)
+        self.assertIn("NOT sufficient", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()

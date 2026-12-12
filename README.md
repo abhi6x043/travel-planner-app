@@ -75,6 +75,9 @@ python3 main.py Coorg
 # Set trip length and departure
 python3 main.py Goa --days 3 --start 06:30 --people 3
 
+# Plan within a budget (warns if not possible)
+python3 main.py Coorg --budget 12000
+
 # Force offline mock data and template itinerary
 python3 main.py Ooty --location-provider mock --enrichment-provider mock --ai-provider mock
 
@@ -100,6 +103,12 @@ itinerary (the prompt already includes the trip details and budget, so the model
 writes the summary itself). The model name is the one actually used (`template`
 for the mock/fallback itinerary).
 
+Pass `--budget N` to plan within a target. The app compares `N` with the total
+estimate (rounded, including buffer) and prints either "within budget" with the
+spare amount, or "NOT possible" with the least possible budget and shortfall.
+The prompt tells the LLM to respect the budget or explain why it cannot and
+suggest trims.
+
 ## CLI Options
 
 | Flag | Description |
@@ -108,6 +117,7 @@ for the mock/fallback itinerary).
 | `--days N` | Days of stay (auto-computed from attractions if omitted) |
 | `--start HH:MM` | Departure time (24h) |
 | `--people N` | Number of travellers |
+| `--budget N` | Maximum budget in Rs. (warns and reports the least possible if exceeded) |
 | `--location-provider` | `osm` (default) or `mock` |
 | `--enrichment-provider` | `wikipedia` (default) or `mock` |
 | `--ai-provider` | `ollama` (default), `llamacpp`, or `mock` |

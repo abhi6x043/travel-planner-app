@@ -18,6 +18,7 @@ from travel_planner.utils import (
     day_offset_label,
     format_datetime,
     parse_time,
+    rupees,
 )
 
 
@@ -27,6 +28,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--days", type=int, help="Suggested days of stay (auto if omitted)")
     parser.add_argument("--start", help="Departure time in HH:MM (24h)")
     parser.add_argument("--people", type=int, help="Number of travellers")
+    parser.add_argument("--budget", type=float, help="Maximum budget in Rs.")
     parser.add_argument(
         "--location-provider", choices=["mock", "osm"], help="Distance/time data source"
     )
@@ -59,7 +61,7 @@ def apply_overrides(config: AppConfig, args: argparse.Namespace) -> AppConfig:
 
 
 def build_context(
-    config: AppConfig, destination: str, days: int | None
+    config: AppConfig, destination: str, days: int | None, budget: float | None = None
 ) -> PlanContext:
     location_service = LocationService(config)
     route = location_service.route_to(destination)
@@ -90,6 +92,7 @@ def build_context(
         return_time=f"{format_datetime(return_dt)} ({day_offset_label(start_dt, return_dt)})",
         people=config.people,
         costs=costs,
+        budget=budget,
     )
 
 
@@ -118,6 +121,26 @@ def print_summary(context: PlanContext) -> None:
     print(f"{buffer_label:<18}: {approx_rupees(costs.buffer_cost)}")
     print(f"TOTAL ESTIMATE    : {approx_rupees(costs.total_estimate)}")
     print("=" * 60)
+    print()
+
+
+def print_budget_status(context: PlanContext) -> None:
+    if context.budget is None:
+        return
+    estimate = context.costs.total_estimate
+    print(f"Budget target     : {rupees(context.budget)}")
+    if estimate <= context.budget:
+        print(
+            f"Budget check      : within budget "
+            f"({approx_rupees(estimate)} estimate, "
+            f"{approx_rupees(context.budget - estimate)} spare)"
+        )
+    else:
+        print("Budget check      : NOT possible within budget")
+        print(
+            f"Least possible    : {approx_rupees(estimate)} "
+            f"(short by {approx_rupees(estimate - context.budget)})"
+        )
     print()
 
 
@@ -170,6 +193,13 @@ def context_as_dict(context: PlanContext) -> dict:
         "return_time": context.return_time,
         "people": context.people,
         "costs": context.costs.as_dict(),
+        "budget": context.budget,
+        "within_budget": (
+            None
+            if context.budget is None
+            else context.costs.total_estimate <= context.budget
+        ),
+        "least_possible_budget": context.costs.total_estimate,
     }
 
 
@@ -190,13 +220,14 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     config = apply_overrides(load_config(), args)
-    context = build_context(config, destination, args.days)
+    context = build_context(config, destination, args.days, args.budget)
 
     if args.json:
         print(json.dumps(context_as_dict(context), indent=2))
         return 0
 
     print_summary(context)
+    print_budget_status(context)
 
     if args.show_prompt:
         print("--- PROMPT ---")
