@@ -1,0 +1,106 @@
+from __future__ import annotations
+
+import unittest
+
+from travel_planner.ai_planner import MockItineraryGenerator, build_prompt
+from travel_planner.config import AppConfig
+from travel_planner.finance_calculator import FinanceCalculator, suggested_days
+from travel_planner.location_service import MockLocationProvider, haversine_km
+from travel_planner.models import Coordinates, Location
+from main import build_context
+
+
+class HaversineTests(unittest.TestCase):
+    def test_zero_distance(self) -> None:
+        point = Coordinates(12.9716, 77.5946)
+        self.assertAlmostEqual(haversine_km(point, point), 0.0, places=6)
+
+    def test_known_distance(self) -> None:
+        bangalore = Coordinates(12.9716, 77.5946)
+        chennai = Coordinates(13.0827, 80.2707)
+        self.assertAlmostEqual(haversine_km(bangalore, chennai), 290.0, delta=15.0)
+
+
+class MockLocationTests(unittest.TestCase):
+    def test_deterministic(self) -> None:
+        provider = MockLocationProvider()
+        source = Location("Home", Coordinates(12.9716, 77.5946))
+        first = provider.route(source, "Coorg")
+        second = provider.route(source, "Coorg")
+        self.assertEqual(first.distance_km, second.distance_km)
+        self.assertEqual(first.destination.coordinates, second.destination.coordinates)
+
+    def test_different_destinations_differ(self) -> None:
+        provider = MockLocationProvider()
+        source = Location("Home", Coordinates(12.9716, 77.5946))
+        self.assertNotEqual(
+            provider.route(source, "Coorg").distance_km,
+            provider.route(source, "Goa").distance_km,
+        )
+
+    def test_duration_positive(self) -> None:
+        provider = MockLocationProvider()
+        source = Location("Home", Coordinates(12.9716, 77.5946))
+        route = provider.route(source, "Ooty")
+        self.assertGreater(route.distance_km, 0)
+        self.assertGreater(route.duration_hours, 0)
+
+
+class FinanceTests(unittest.TestCase):
+    def test_fuel_round_trip(self) -> None:
+        config = AppConfig(fuel_kmpl=14.0, fuel_price_per_litre=107.0)
+        result = FinanceCalculator(config).estimate(140.0, trip_days=1, people=2)
+        self.assertAlmostEqual(result.fuel_litres, 20.0, places=6)
+        self.assertAlmostEqual(result.fuel_cost, 2140.0, places=6)
+
+    def test_food_and_hotel(self) -> None:
+        config = AppConfig(
+            food_per_person_per_meal=150.0,
+            meals_per_day=3,
+            hotel_per_day=2000.0,
+        )
+        result = FinanceCalculator(config).estimate(100.0, trip_days=2, people=2)
+        self.assertAlmostEqual(result.food_cost, 2 * 3 * 2 * 150.0, places=6)
+        self.assertAlmostEqual(result.hotel_cost, 2 * 2000.0, places=6)
+
+    def test_total_is_sum(self) -> None:
+        result = FinanceCalculator(AppConfig()).estimate(250.0, trip_days=3)
+        self.assertAlmostEqual(
+            result.total_cost,
+            result.fuel_cost + result.food_cost + result.hotel_cost,
+            places=6,
+        )
+
+    def test_suggested_days(self) -> None:
+        self.assertEqual(suggested_days(0, 6), 1)
+        self.assertEqual(suggested_days(5, 6), 1)
+        self.assertEqual(suggested_days(7, 6), 2)
+        self.assertEqual(suggested_days(13, 6), 3)
+
+
+class PlannerTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.config = AppConfig()
+        self.context = build_context(self.config, "Coorg", None)
+
+    def test_context_has_attractions(self) -> None:
+        self.assertGreaterEqual(len(self.context.attractions), 1)
+        self.assertGreaterEqual(self.context.suggested_days, 1)
+
+    def test_mock_itinerary_mentions_budget(self) -> None:
+        text = MockItineraryGenerator().generate(
+            build_prompt(self.context), self.context
+        )
+        self.assertIn("BUDGET", text)
+        self.assertIn(self.context.destination.name, text)
+        self.assertIn("TOTAL", text)
+
+    def test_prompt_contains_costs(self) -> None:
+        prompt = build_prompt(self.context)
+        self.assertIn("Fuel", prompt)
+        self.assertIn("Hotel", prompt)
+        self.assertIn(self.context.destination.name, prompt)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import timedelta
+
+from travel_planner.ai_planner import AIPlanner, build_prompt
+from travel_planner.config import AppConfig, load_config
+from travel_planner.destination_enricher import DestinationEnricher
+from travel_planner.finance_calculator import FinanceCalculator, suggested_days
+from travel_planner.location_service import LocationService
+from travel_planner.models import PlanContext
+from travel_planner.utils import (
+    add_hours,
+    day_offset_label,
+    format_datetime,
+    parse_time,
+    rupees,
+)
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="AI road-trip itinerary planner")
+    parser.add_argument("destination", nargs="?", help="Destination city or place name")
+    parser.add_argument("--days", type=int, help="Suggested days of stay (auto if omitted)")
+    parser.add_argument("--start", help="Departure time in HH:MM (24h)")
+    parser.add_argument("--people", type=int, help="Number of travellers")
+    parser.add_argument(
+        "--location-provider", choices=["mock", "osm"], help="Distance/time data source"
+    )
+    parser.add_argument(
+        "--enrichment-provider", choices=["mock", "wikipedia"], help="Attractions data source"
+    )
+    parser.add_argument(
+        "--ai-provider", choices=["mock", "ollama", "llamacpp"], help="Itinerary generator"
+    )
+    parser.add_argument("--model", help="Model name for the ollama provider")
+    parser.add_argument("--show-prompt", action="store_true", help="Print the LLM prompt")
+    parser.add_argument("--json", action="store_true", help="Print structured context as JSON")
+    return parser.parse_args(argv)
+
+
+def apply_overrides(config: AppConfig, args: argparse.Namespace) -> AppConfig:
+    if args.people:
+        config.people = args.people
+    if args.start:
+        config.default_start_time = args.start
+    if args.location_provider:
+        config.location_provider = args.location_provider
+    if args.enrichment_provider:
+        config.enrichment_provider = args.enrichment_provider
+    if args.ai_provider:
+        config.ai_provider = args.ai_provider
+    if args.model:
+        config.ollama_model = args.model
+    return config
+
+
+def build_context(
+    config: AppConfig, destination: str, days: int | None
+) -> PlanContext:
+    location_service = LocationService(config)
+    route = location_service.route_to(destination)
+
+    enricher = DestinationEnricher(config)
+    attractions = enricher.get_attractions(destination)
+
+    total_hours = sum(a.typical_hours for a in attractions)
+    if days is None:
+        days = suggested_days(total_hours, config.sightseeing_hours_per_day)
+    days = max(1, days)
+
+    finance = FinanceCalculator(config)
+    costs = finance.estimate(route.distance_km, days, config.people, round_trip=True)
+
+    start_dt = parse_time(config.default_start_time)
+    arrival_dt = add_hours(start_dt, route.duration_hours)
+    return_dt = add_hours(arrival_dt + timedelta(days=days), route.duration_hours)
+
+    return PlanContext(
+        destination=route.destination,
+        source_label=route.source.name,
+        route=route,
+        attractions=attractions,
+        suggested_days=days,
+        start_time=format_datetime(start_dt),
+        arrival_time=f"{format_datetime(arrival_dt)} ({day_offset_label(start_dt, arrival_dt)})",
+        return_time=f"{format_datetime(return_dt)} ({day_offset_label(start_dt, return_dt)})",
+        people=config.people,
+        costs=costs,
+    )
+
+
+def print_summary(context: PlanContext) -> None:
+    costs = context.costs
+    print("=" * 60)
+    print(f"Trip: {context.source_label} -> {context.destination.name}")
+    print("=" * 60)
+    print(f"One-way distance : {context.route.distance_km:g} km")
+    print(f"Driving time     : {context.route.duration_hours:g} h each way")
+    print(f"Travellers       : {context.people}")
+    print(f"Suggested stay   : {context.suggested_days} day(s)")
+    print(f"Depart           : {context.start_time}")
+    print(f"Arrive           : {context.arrival_time}")
+    print(f"Expected return  : {context.return_time}")
+    print("-" * 60)
+    print(f"Fuel  (round trip): {rupees(costs.fuel_cost)}")
+    print(f"Food              : {rupees(costs.food_cost)}")
+    print(f"Hotel             : {rupees(costs.hotel_cost)}")
+    print(f"TOTAL BUDGET      : {rupees(costs.total_cost)}")
+    print("=" * 60)
+    print()
+
+
+def context_as_dict(context: PlanContext) -> dict:
+    return {
+        "destination": {
+            "name": context.destination.name,
+            "coordinates": {
+                "lat": context.destination.coordinates.lat,
+                "lon": context.destination.coordinates.lon,
+            },
+        },
+        "source_label": context.source_label,
+        "route": {
+            "distance_km": context.route.distance_km,
+            "duration_hours": context.route.duration_hours,
+        },
+        "attractions": [
+            {
+                "name": a.name,
+                "category": a.category,
+                "typical_hours": a.typical_hours,
+                "description": a.description,
+            }
+            for a in context.attractions
+        ],
+        "suggested_days": context.suggested_days,
+        "start_time": context.start_time,
+        "arrival_time": context.arrival_time,
+        "return_time": context.return_time,
+        "people": context.people,
+        "costs": context.costs.as_dict(),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except AttributeError:
+        pass
+    args = parse_args(argv)
+    destination = args.destination
+    if not destination:
+        try:
+            destination = input("Destination: ").strip()
+        except EOFError:
+            destination = ""
+    if not destination:
+        print("A destination is required.", file=sys.stderr)
+        return 2
+
+    config = apply_overrides(load_config(), args)
+    context = build_context(config, destination, args.days)
+
+    if args.json:
+        print(json.dumps(context_as_dict(context), indent=2))
+        return 0
+
+    print_summary(context)
+
+    if args.show_prompt:
+        print("--- PROMPT ---")
+        print(build_prompt(context))
+        print("--- END PROMPT ---\n")
+
+    planner = AIPlanner(config)
+    print(planner.plan(context))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
