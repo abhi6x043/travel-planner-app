@@ -119,6 +119,11 @@ class DestinationEnricher:
             attractions = self.provider.get_attractions(destination)
             if attractions:
                 return attractions
+            if self.provider is not self._mock:
+                print(
+                    f"[enrichment] live provider returned no attractions for "
+                    f"{destination}; using mock data"
+                )
         except Exception as exc:
             print(f"[enrichment] live provider failed ({exc}); using mock data")
         return self._mock.get_attractions(destination)

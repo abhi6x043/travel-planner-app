@@ -33,17 +33,17 @@ pip install -r requirements.txt
 ## Usage
 
 ```bash
-# Basic run (mock providers, template itinerary)
+# Basic run (live OSM + Wikipedia + Ollama; falls back to mock on failure)
 python3 main.py Coorg
 
 # Set trip length and departure
 python3 main.py Goa --days 3 --start 06:30 --people 3
 
-# Use live OpenStreetMap + Wikipedia data
-python3 main.py Ooty --location-provider osm --enrichment-provider wikipedia
+# Force offline mock data and template itinerary
+python3 main.py Ooty --location-provider mock --enrichment-provider mock --ai-provider mock
 
 # Generate with a local Ollama model
-python3 main.py Munnar --ai-provider ollama --model llama3.1
+python3 main.py Munnar --ai-provider ollama --model gemma4:e2b
 
 # Generate with a llama.cpp server
 python3 main.py Munnar --ai-provider llamacpp
@@ -98,11 +98,11 @@ environment variables:
 | `TP_HOTEL_BEDS` | `2` | Beds per room |
 | `TP_SIGHTSEEING_HOURS` | `6.0` | Sightseeing hours per day |
 | `TP_START_TIME` | `08:00` | Default departure time |
-| `TP_LOCATION_PROVIDER` | `mock` | `mock` or `osm` |
-| `TP_ENRICHMENT_PROVIDER` | `mock` | `mock` or `wikipedia` |
-| `TP_AI_PROVIDER` | `mock` | `mock`, `ollama`, `llamacpp` |
+| `TP_LOCATION_PROVIDER` | `osm` | `osm` or `mock` |
+| `TP_ENRICHMENT_PROVIDER` | `wikipedia` | `wikipedia` or `mock` |
+| `TP_AI_PROVIDER` | `ollama` | `ollama`, `llamacpp`, `mock` |
 | `TP_OLLAMA_URL` | `http://localhost:11434` | Ollama endpoint |
-| `TP_OLLAMA_MODEL` | `llama3.1` | Ollama model |
+| `TP_OLLAMA_MODEL` | `gemma4:e2b` | Ollama model |
 | `TP_LLAMA_CPP_URL` | `http://localhost:8080` | llama.cpp server endpoint |
 | `TP_REQUEST_TIMEOUT` | `20.0` | HTTP timeout (seconds) |
 | `TP_AI_TIMEOUT` | `300.0` | Read timeout per streamed LLM chunk (seconds) |

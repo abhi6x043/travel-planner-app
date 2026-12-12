@@ -21,9 +21,9 @@ class AppConfig:
     sightseeing_hours_per_day: float = 6.0
     default_start_time: str = "08:00"
 
-    location_provider: str = "mock"
-    enrichment_provider: str = "mock"
-    ai_provider: str = "mock"
+    location_provider: str = "osm"
+    enrichment_provider: str = "wikipedia"
+    ai_provider: str = "ollama"
 
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "gemma4:e2b"
@@ -66,9 +66,9 @@ def load_config() -> AppConfig:
         hotel_beds=_env_int("TP_HOTEL_BEDS", 2),
         sightseeing_hours_per_day=_env_float("TP_SIGHTSEEING_HOURS", 6.0),
         default_start_time=_env("TP_START_TIME", "08:00"),
-        location_provider=_env("TP_LOCATION_PROVIDER", "mock"),
-        enrichment_provider=_env("TP_ENRICHMENT_PROVIDER", "mock"),
-        ai_provider=_env("TP_AI_PROVIDER", "mock"),
+        location_provider=_env("TP_LOCATION_PROVIDER", "osm"),
+        enrichment_provider=_env("TP_ENRICHMENT_PROVIDER", "wikipedia"),
+        ai_provider=_env("TP_AI_PROVIDER", "ollama"),
         ollama_url=_env("TP_OLLAMA_URL", "http://localhost:11434"),
         ollama_model=_env("TP_OLLAMA_MODEL", "gemma4:e2b"),
         llama_cpp_url=_env("TP_LLAMA_CPP_URL", "http://localhost:8080"),
