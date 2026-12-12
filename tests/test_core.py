@@ -71,6 +71,20 @@ class FinanceTests(unittest.TestCase):
             places=6,
         )
 
+    def test_rounded_estimate_with_buffer(self) -> None:
+        config = AppConfig(budget_buffer_percent=0.10)
+        result = FinanceCalculator(config).estimate(140.0, trip_days=1, people=2)
+        subtotal = (
+            result.fuel_cost_rounded
+            + result.food_cost_rounded
+            + result.hotel_cost_rounded
+        )
+        self.assertEqual(result.fuel_cost_rounded, 2200.0)
+        self.assertEqual(result.food_cost_rounded, 900.0)
+        self.assertEqual(result.hotel_cost_rounded, 2000.0)
+        self.assertEqual(result.buffer_cost, 600.0)
+        self.assertEqual(result.total_estimate, subtotal + result.buffer_cost)
+
     def test_suggested_days(self) -> None:
         self.assertEqual(suggested_days(0, 6), 1)
         self.assertEqual(suggested_days(5, 6), 1)
@@ -80,7 +94,7 @@ class FinanceTests(unittest.TestCase):
 
 class PlannerTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.config = AppConfig()
+        self.config = AppConfig(location_provider="mock", enrichment_provider="mock")
         self.context = build_context(self.config, "Coorg", None)
 
     def test_context_has_attractions(self) -> None:
@@ -99,6 +113,7 @@ class PlannerTests(unittest.TestCase):
         prompt = build_prompt(self.context)
         self.assertIn("Fuel", prompt)
         self.assertIn("Hotel", prompt)
+        self.assertIn("buffer", prompt.lower())
         self.assertIn(self.context.destination.name, prompt)
 
 

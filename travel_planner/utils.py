@@ -29,3 +29,7 @@ def day_offset_label(start: datetime, end: datetime) -> str:
 
 def rupees(amount: float) -> str:
     return f"Rs. {amount:,.2f}"
+
+
+def approx_rupees(amount: float) -> str:
+    return f"~Rs. {amount:,.0f}"

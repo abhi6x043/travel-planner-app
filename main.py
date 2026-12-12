@@ -14,10 +14,10 @@ from travel_planner.location_service import LocationService
 from travel_planner.models import PlanContext
 from travel_planner.utils import (
     add_hours,
+    approx_rupees,
     day_offset_label,
     format_datetime,
     parse_time,
-    rupees,
 )
 
 
@@ -106,10 +106,12 @@ def print_summary(context: PlanContext) -> None:
     print(f"Arrive           : {context.arrival_time}")
     print(f"Expected return  : {context.return_time}")
     print("-" * 60)
-    print(f"Fuel  (round trip): {rupees(costs.fuel_cost)}")
-    print(f"Food              : {rupees(costs.food_cost)}")
-    print(f"Hotel             : {rupees(costs.hotel_cost)}")
-    print(f"TOTAL BUDGET      : {rupees(costs.total_cost)}")
+    print(f"Fuel  (round trip): {approx_rupees(costs.fuel_cost_rounded)}")
+    print(f"Food              : {approx_rupees(costs.food_cost_rounded)}")
+    print(f"Hotel             : {approx_rupees(costs.hotel_cost_rounded)}")
+    buffer_label = f"Buffer ({costs.buffer_percent:.0%})"
+    print(f"{buffer_label:<18}: {approx_rupees(costs.buffer_cost)}")
+    print(f"TOTAL ESTIMATE    : {approx_rupees(costs.total_estimate)}")
     print("=" * 60)
     print()
 

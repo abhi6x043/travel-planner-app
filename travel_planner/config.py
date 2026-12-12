@@ -17,6 +17,7 @@ class AppConfig:
     meals_per_day: int = 3
     hotel_per_day: float = 2000.0
     hotel_beds: int = 2
+    budget_buffer_percent: float = 0.10
 
     sightseeing_hours_per_day: float = 6.0
     default_start_time: str = "08:00"
@@ -64,6 +65,7 @@ def load_config() -> AppConfig:
         meals_per_day=_env_int("TP_MEALS_PER_DAY", 3),
         hotel_per_day=_env_float("TP_HOTEL_PER_DAY", 2000.0),
         hotel_beds=_env_int("TP_HOTEL_BEDS", 2),
+        budget_buffer_percent=_env_float("TP_BUDGET_BUFFER", 0.10),
         sightseeing_hours_per_day=_env_float("TP_SIGHTSEEING_HOURS", 6.0),
         default_start_time=_env("TP_START_TIME", "08:00"),
         location_provider=_env("TP_LOCATION_PROVIDER", "osm"),

@@ -5,7 +5,7 @@ from typing import Protocol
 
 from .config import AppConfig
 from .models import PlanContext
-from .utils import rupees
+from .utils import approx_rupees
 
 
 def build_prompt(context: PlanContext) -> str:
@@ -26,11 +26,12 @@ Trip details:
 - Estimated arrival: {context.arrival_time}
 - Suggested days of stay: {context.suggested_days}
 
-Budget estimate (two-way fuel included):
-- Fuel: {rupees(costs.fuel_cost)} ({costs.fuel_litres:.2f} litres at {costs.details['fuel_price_per_litre']:g}/L, {costs.details['fuel_kmpl']:g} kmpl)
-- Food: {rupees(costs.food_cost)}
-- Hotel: {rupees(costs.hotel_cost)}
-- Total: {rupees(costs.total_cost)}
+Budget estimate (approximate, rounded up to the next Rs. 100, including a {costs.buffer_percent:.0%} buffer):
+- Fuel: {approx_rupees(costs.fuel_cost_rounded)} ({costs.fuel_litres:.2f} litres at {costs.details['fuel_price_per_litre']:g}/L, {costs.details['fuel_kmpl']:g} kmpl)
+- Food: {approx_rupees(costs.food_cost_rounded)}
+- Hotel: {approx_rupees(costs.hotel_cost_rounded)}
+- Buffer ({costs.buffer_percent:.0%}): {approx_rupees(costs.buffer_cost)}
+- Total estimate (with buffer): {approx_rupees(costs.total_estimate)}
 
 Places and activities to include:
 {attractions}
@@ -38,7 +39,8 @@ Places and activities to include:
 Instructions:
 - Produce a day-by-day itinerary covering departure, travel, sightseeing, meals, rest and the return trip.
 - Include start time, expected arrival, activities per day, suggested number of days, and expected return time.
-- Add a short budget summary and practical tips (e.g. avoid night driving on unfamiliar roads).
+- Present the budget as a table of approximate costs (prefix values with ~), rounded up, and show the total estimate including the buffer.
+- Add practical tips (e.g. avoid night driving on unfamiliar roads).
 - Use clear headings and bullet points. Keep it concise but complete.
 """
 
@@ -85,11 +87,12 @@ class MockItineraryGenerator:
 
         lines += [
             "",
-            "BUDGET",
-            f"  Fuel:  {rupees(costs.fuel_cost)}",
-            f"  Food:  {rupees(costs.food_cost)}",
-            f"  Hotel: {rupees(costs.hotel_cost)}",
-            f"  TOTAL: {rupees(costs.total_cost)}",
+            "BUDGET (approximate)",
+            f"  Fuel:   {approx_rupees(costs.fuel_cost_rounded)}",
+            f"  Food:   {approx_rupees(costs.food_cost_rounded)}",
+            f"  Hotel:  {approx_rupees(costs.hotel_cost_rounded)}",
+            f"  Buffer ({costs.buffer_percent:.0%}): {approx_rupees(costs.buffer_cost)}",
+            f"  TOTAL ESTIMATE: {approx_rupees(costs.total_estimate)}",
             "",
             "TIPS",
             "  - Prefer daylight driving on unfamiliar roads.",

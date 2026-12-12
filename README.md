@@ -87,8 +87,8 @@ environment variables:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `TP_USER_LABEL` | `Home` | Source location label |
-| `TP_USER_LAT` | `12.9716` | Source latitude |
-| `TP_USER_LON` | `77.5946` | Source longitude |
+| `TP_USER_LAT` | `9.1750` | Source latitude |
+| `TP_USER_LON` | `76.5022` | Source longitude |
 | `TP_PEOPLE` | `2` | Travellers |
 | `TP_FUEL_KMPL` | `14.0` | Fuel economy (km/l) |
 | `TP_FUEL_PRICE` | `107.0` | Fuel price per litre (Rs.) |
@@ -96,6 +96,7 @@ environment variables:
 | `TP_MEALS_PER_DAY` | `3` | Meals per day |
 | `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per day, 2 beds (Rs.) |
 | `TP_HOTEL_BEDS` | `2` | Beds per room |
+| `TP_BUDGET_BUFFER` | `0.10` | Contingency buffer added to the total (fraction) |
 | `TP_SIGHTSEEING_HOURS` | `6.0` | Sightseeing hours per day |
 | `TP_START_TIME` | `08:00` | Default departure time |
 | `TP_LOCATION_PROVIDER` | `osm` | `osm` or `mock` |
@@ -109,7 +110,9 @@ environment variables:
 | `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
 
 The fuel estimate covers the round trip (`distance * 2`); food and hotel scale
-with trip days.
+with trip days. The console and prompt show approximate costs rounded up to the
+next Rs. 100, plus a contingency buffer (`TP_BUDGET_BUFFER`, default 10%) on the
+subtotal, and a final total estimate including that buffer.
 
 ## Project Structure
 

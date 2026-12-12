@@ -12,6 +12,15 @@ def suggested_days(total_attraction_hours: float, sightseeing_hours_per_day: flo
     return max(1, math.ceil(total_attraction_hours / max(sightseeing_hours_per_day, 1.0)))
 
 
+ROUNDING_STEP = 100.0
+
+
+def round_up(amount: float, step: float = ROUNDING_STEP) -> float:
+    if step <= 0:
+        return amount
+    return math.ceil(amount / step) * step
+
+
 class FinanceCalculator:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
@@ -38,6 +47,12 @@ class FinanceCalculator:
 
         total = fuel_cost + food_cost + hotel_cost
 
+        fuel_cost_rounded = round_up(fuel_cost)
+        food_cost_rounded = round_up(food_cost)
+        hotel_cost_rounded = round_up(hotel_cost)
+        subtotal = fuel_cost_rounded + food_cost_rounded + hotel_cost_rounded
+        buffer_cost = round_up(subtotal * cfg.budget_buffer_percent)
+
         return CostBreakdown(
             distance_km=distance_km,
             fuel_litres=fuel_litres,
@@ -45,6 +60,12 @@ class FinanceCalculator:
             food_cost=food_cost,
             hotel_cost=hotel_cost,
             total_cost=total,
+            fuel_cost_rounded=fuel_cost_rounded,
+            food_cost_rounded=food_cost_rounded,
+            hotel_cost_rounded=hotel_cost_rounded,
+            buffer_cost=buffer_cost,
+            total_estimate=subtotal + buffer_cost,
+            buffer_percent=cfg.budget_buffer_percent,
             people=people,
             trip_days=trip_days,
             details={
