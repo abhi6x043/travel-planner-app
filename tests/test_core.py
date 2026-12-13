@@ -153,6 +153,22 @@ class ConfigValidationTests(unittest.TestCase):
         self.assertEqual(config.default_start_time, "05:30")
         self.assertEqual(config.ai_provider, "mock")
 
+    def test_cors_origins_are_parsed(self) -> None:
+        env = {
+            "TP_API_CORS_ORIGINS": "http://localhost:3000, https://example.com"
+        }
+        with patch.dict(os.environ, env, clear=True):
+            config = load_config()
+        self.assertEqual(
+            config.api_cors_origins,
+            ["http://localhost:3000", "https://example.com"],
+        )
+
+    def test_cors_origins_default_to_empty(self) -> None:
+        with patch.dict(os.environ, {}, clear=True):
+            config = load_config()
+        self.assertEqual(config.api_cors_origins, [])
+
 
 class SourceOverrideTests(unittest.TestCase):
     def test_parse_coordinates(self) -> None:

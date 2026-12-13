@@ -4,6 +4,9 @@ A Python command-line road-trip planner. Give it a destination and it estimates
 distance, driving time and budget, gathers places to visit, and generates a
 day-by-day itinerary using a local LLM (Ollama or llama.cpp).
 
+It also ships with a small synchronous HTTP API so the planner can be driven
+from a future frontend, `curl`, or the built-in Swagger UI.
+
 The source location is a predefined user location (lat/long). By default the
 app uses live OpenStreetMap, Wikipedia and Ollama providers, and falls back to
 deterministic mocks (with a logged message) when a service is unavailable.
@@ -134,6 +137,64 @@ spare amount, or "NOT possible" with the least possible budget and shortfall.
 The prompt tells the LLM to respect the budget or explain why it cannot and
 suggest trims.
 
+## HTTP API
+
+The planner is also exposed as a synchronous HTTP API with interactive
+documentation. Start the server:
+
+```bash
+python3 serve.py
+# or: uvicorn travel_planner.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Open <http://127.0.0.1:8000/docs> for Swagger UI (or `/redoc` for ReDoc).
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `POST` | `/api/v1/plans` | Complete plan: itinerary plus structured trip summary |
+| `POST` | `/api/v1/trip-summary` | Structured trip facts only; no LLM call |
+| `GET` | `/health` | Readiness check; does not contact providers |
+
+Request fields mirror the CLI options; `destination` is the only required field:
+
+```json
+{
+  "destination": "Goa",
+  "days": 3,
+  "start": "06:30",
+  "date": "2026-12-20",
+  "people": 3,
+  "budget": 25000,
+  "source": "Kochi",
+  "location_provider": "osm",
+  "enrichment_provider": "wikipedia",
+  "ai_provider": "ollama",
+  "model": "gemma4:e2b"
+}
+```
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/v1/plans \
+  -H 'Content-Type: application/json' \
+  -d '{"destination": "Coorg"}'
+
+curl -s -X POST http://127.0.0.1:8000/api/v1/trip-summary \
+  -H 'Content-Type: application/json' \
+  -d '{"destination": "Ooty", "days": 2, "budget": 12000}'
+```
+
+The plan response contains the same `trip` object as
+`python3 main.py <dest> --json`, plus `itinerary`, `generation` (provider, model
+used, fallback flag), `warnings` (provider fallbacks and date adjustments), and
+`generated_at`. Errors use one envelope:
+`{"error": {"code": "...", "message": "...", "details": [...]}}`.
+
+The API is stateless: it never writes to `itinerary/` and does not retain trip
+data. Validation errors return `422`; provider failures still return `200` with
+fallback data and a warning. To allow a separately hosted frontend, set
+`TP_API_CORS_ORIGINS` to a comma-separated list of allowed origins (empty by
+default, which disables CORS).
+
 ## CLI Options
 
 | Flag | Description |
@@ -182,6 +243,7 @@ environment variables:
 | `TP_REQUEST_TIMEOUT` | `20.0` | HTTP timeout (seconds) |
 | `TP_AI_TIMEOUT` | `300.0` | HTTP/read timeout for LLM requests (seconds) |
 | `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
+| `TP_API_CORS_ORIGINS` | _(empty)_ | Comma-separated allowed CORS origins for the HTTP API |
 
 `TP_USER_LABEL`/`TP_USER_LAT`/`TP_USER_LON` set the default origin; override it
 per run with `--set-source`.
@@ -203,7 +265,13 @@ a final total estimate including that buffer.
 
 ```
 main.py                          CLI entry point and orchestration
+serve.py                         Uvicorn launcher for the HTTP API
 travel_planner/
+  api/
+    app.py                       FastAPI app, routes, error handling, CORS
+    schemas.py                   Request and response models
+    service.py                   HTTP planning service and warning capture
+  planner.py                     Shared orchestration used by the CLI and API
   config.py                      Constants and env-based configuration
   models.py                      Dataclasses (location, route, costs, context)
   location_service.py            Mock and OSM routing, haversine, providers
@@ -211,7 +279,8 @@ travel_planner/
   destination_enricher.py        Mock and Wikipedia attraction discovery
   ai_planner.py                  Prompt builder and itinerary generators
   utils.py                       Time and currency helpers
-tests/test_core.py               Unit tests
+tests/test_core.py               Core unit tests
+tests/test_api_*.py              HTTP API contract and integration tests
 specs/<NNN>-<feature>/           Active Spec Kit specs, plans and tasks
 spec/archive/                    Archived original specification and plan
 .specify/                        Spec Kit configuration and scripts
@@ -261,10 +330,15 @@ once, and return a non-zero exit code; `Ctrl+C` exits with code 130.
 
 ```bash
 python3 -m unittest discover -s tests -v
+ruff check .
 ```
+
+API tests force mock providers, so the full suite runs without network access or
+a running LLM.
 
 ## Roadmap
 
+- Frontend UI and itinerary listing built on the HTTP API
 - Real restaurant and hotel lookups instead of fixed prices
 - Driving suggestions based on road conditions (e.g. avoid night driving)
 - Additional map providers and richer attraction data

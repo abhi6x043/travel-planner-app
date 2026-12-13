@@ -4,24 +4,19 @@ import argparse
 import json
 import logging
 import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from pathlib import Path
 
 from travel_planner.ai_planner import AIPlanner, build_prompt
-from travel_planner.config import AppConfig, load_config
-from travel_planner.destination_enricher import DestinationEnricher
-from travel_planner.finance_calculator import FinanceCalculator, suggested_days
-from travel_planner.location_service import LocationService
+from travel_planner.config import load_config
 from travel_planner.models import PlanContext
-from travel_planner.utils import (
-    add_hours,
-    approx_rupees,
-    day_offset_label,
-    format_datetime,
-    parse_time,
-    resolve_start_date,
-    rupees,
+from travel_planner.planner import (
+    apply_overrides,
+    build_context,
+    context_as_dict,
+    resolve_start_date_arg,
 )
+from travel_planner.utils import approx_rupees, rupees
 
 logger = logging.getLogger("travel_planner.cli")
 
@@ -106,81 +101,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def apply_overrides(config: AppConfig, args: argparse.Namespace) -> AppConfig:
-    if args.people:
-        config.people = args.people
-    if args.start:
-        config.default_start_time = args.start
-    if args.location_provider:
-        config.location_provider = args.location_provider
-    if args.enrichment_provider:
-        config.enrichment_provider = args.enrichment_provider
-    if args.ai_provider:
-        config.ai_provider = args.ai_provider
-    if args.model:
-        config.ollama_model = args.model
-    return config
-
-
-def resolve_start_date_arg(value: str | None) -> date:
-    if not value:
-        return resolve_start_date(None)
-    try:
-        requested = datetime.strptime(value.strip(), "%Y-%m-%d").date()
-    except ValueError:
-        requested = None
-    if requested is None or requested <= date.today():
-        resolved = resolve_start_date(None)
-        logger.warning(
-            "'%s' is not a future date; using %s", value, resolved.isoformat()
-        )
-        return resolved
-    return requested
-
-
-def build_context(
-    config: AppConfig,
-    destination: str,
-    days: int | None,
-    budget: float | None = None,
-    source: str | None = None,
-    start_date: date | None = None,
-) -> PlanContext:
-    location_service = LocationService(config, source)
-    route = location_service.route_to(destination)
-
-    enricher = DestinationEnricher(config)
-    attractions = enricher.get_attractions(destination)
-
-    total_hours = sum(a.typical_hours for a in attractions)
-    if days is None:
-        days = suggested_days(total_hours, config.sightseeing_hours_per_day)
-    days = max(1, days)
-
-    finance = FinanceCalculator(config)
-    costs = finance.estimate(route.distance_km, days, config.people, round_trip=True)
-
-    start_dt = parse_time(
-        config.default_start_time, start_date or resolve_start_date(None)
-    )
-    arrival_dt = add_hours(start_dt, route.duration_hours)
-    return_dt = add_hours(arrival_dt + timedelta(days=days), route.duration_hours)
-
-    return PlanContext(
-        destination=route.destination,
-        source_label=route.source.name,
-        route=route,
-        attractions=attractions,
-        suggested_days=days,
-        start_time=format_datetime(start_dt),
-        arrival_time=f"{format_datetime(arrival_dt)} ({day_offset_label(start_dt, arrival_dt)})",
-        return_time=f"{format_datetime(return_dt)} ({day_offset_label(start_dt, return_dt)})",
-        people=config.people,
-        costs=costs,
-        budget=budget,
-    )
-
-
 def print_summary(context: PlanContext) -> None:
     costs = context.costs
     print("=" * 60)
@@ -251,45 +171,6 @@ def write_itinerary(
     footer = f"*LLM used: {model_name} | Date generated: {generated_on:%Y-%m-%d}*"
     path.write_text(itinerary.rstrip() + "\n\n" + footer + "\n", encoding="utf-8")
     return path
-
-
-def context_as_dict(context: PlanContext) -> dict:
-    return {
-        "destination": {
-            "name": context.destination.name,
-            "coordinates": {
-                "lat": context.destination.coordinates.lat,
-                "lon": context.destination.coordinates.lon,
-            },
-        },
-        "source_label": context.source_label,
-        "route": {
-            "distance_km": context.route.distance_km,
-            "duration_hours": context.route.duration_hours,
-        },
-        "attractions": [
-            {
-                "name": a.name,
-                "category": a.category,
-                "typical_hours": a.typical_hours,
-                "description": a.description,
-            }
-            for a in context.attractions
-        ],
-        "suggested_days": context.suggested_days,
-        "start_time": context.start_time,
-        "arrival_time": context.arrival_time,
-        "return_time": context.return_time,
-        "people": context.people,
-        "costs": context.costs.as_dict(),
-        "budget": context.budget,
-        "within_budget": (
-            None
-            if context.budget is None
-            else context.costs.total_estimate <= context.budget
-        ),
-        "least_possible_budget": context.costs.total_estimate,
-    }
 
 
 def main(argv: list[str] | None = None) -> int:

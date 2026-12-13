@@ -317,6 +317,7 @@ class AIPlanner:
         self.generator = build_generator(config)
         self._mock = MockItineraryGenerator()
         self.model_used = config.ai_provider
+        self.used_fallback = False
 
     def plan(self, context: PlanContext) -> str:
         prompt = build_prompt(context)
@@ -330,4 +331,5 @@ class AIPlanner:
             )
             logger.debug("provider failure details", exc_info=True)
             self.model_used = self._mock.used_model
+            self.used_fallback = True
             return self._mock.generate(prompt, context)

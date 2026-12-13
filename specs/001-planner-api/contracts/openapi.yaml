@@ -1,0 +1,430 @@
+openapi: 3.0.3
+info:
+  title: Travel Planner HTTP API
+  version: 1.0.0
+  description: |
+    Synchronous HTTP interface for the AI Travel Planner. Submit a trip request to receive
+    a complete generated plan or only the structured trip summary. The service reuses the
+    existing planner logic and degrades to offline mock data and a template itinerary when
+    live providers or the local LLM are unavailable. Fallback reasons are returned in
+    `warnings`.
+servers:
+  - url: http://127.0.0.1:8000
+    description: Local development server
+tags:
+  - name: Planning
+    description: Trip planning operations
+  - name: Health
+    description: Service readiness
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Service readiness
+      description: Reports readiness without contacting external providers or the LLM.
+      responses:
+        "200":
+          description: Service is ready.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /api/v1/plans:
+    post:
+      tags: [Planning]
+      operationId: createPlan
+      summary: Create a complete plan with itinerary
+      description: |
+        Builds the trip context and generates an itinerary. If a live provider or the
+        itinerary generator fails, the response still succeeds using fallback data and
+        reports the reason in `warnings`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+            examples:
+              minimal:
+                summary: Destination only
+                value:
+                  destination: Coorg
+              full:
+                summary: Full preferences
+                value:
+                  destination: Goa
+                  days: 3
+                  start: "06:30"
+                  date: "2026-12-20"
+                  people: 3
+                  budget: 25000
+                  source: Kochi
+                  location_provider: osm
+                  enrichment_provider: wikipedia
+                  ai_provider: ollama
+                  model: gemma4:e2b
+      responses:
+        "200":
+          description: Plan generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlanResponse"
+        "422":
+          description: Request validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Unexpected planning failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/v1/trip-summary:
+    post:
+      tags: [Planning]
+      operationId: createTripSummary
+      summary: Create structured trip facts without an itinerary
+      description: |
+        Builds the trip context and returns the structured trip facts. No itinerary
+        generation is performed, so no LLM is required.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanRequest"
+            examples:
+              budget:
+                summary: With budget
+                value:
+                  destination: Coorg
+                  days: 2
+                  people: 2
+                  budget: 12000
+      responses:
+        "200":
+          description: Structured trip facts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TripSummaryResponse"
+        "422":
+          description: Request validation failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Unexpected planning failure.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    PlanRequest:
+      type: object
+      additionalProperties: false
+      required: [destination]
+      properties:
+        destination:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Destination city or place name.
+          example: Coorg
+        days:
+          type: integer
+          minimum: 1
+          description: Days of stay. Auto-computed from attractions when omitted.
+        start:
+          type: string
+          pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+          description: Departure time in HH:MM (24h).
+          example: "08:00"
+        date:
+          type: string
+          description: |
+            Start date as YYYY-MM-DD. Today, past, or malformed dates resolve to tomorrow
+            and are reported in `warnings`.
+          example: "2026-12-20"
+        people:
+          type: integer
+          minimum: 1
+          description: Number of travellers.
+        budget:
+          type: number
+          minimum: 0
+          description: Maximum budget in rupees.
+        source:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Origin place name or `lat,lon`. Defaults to the configured home.
+          example: "9.9312,76.2673"
+        location_provider:
+          type: string
+          enum: [osm, mock]
+          description: Distance/time data source.
+        enrichment_provider:
+          type: string
+          enum: [wikipedia, mock]
+          description: Attractions data source.
+        ai_provider:
+          type: string
+          enum: [ollama, llamacpp, mock]
+          description: Itinerary generator.
+        model:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Model name for the Ollama provider.
+
+    TripSummary:
+      type: object
+      required:
+        - destination
+        - source_label
+        - route
+        - attractions
+        - suggested_days
+        - start_time
+        - arrival_time
+        - return_time
+        - people
+        - costs
+        - budget
+        - within_budget
+        - least_possible_budget
+      properties:
+        destination:
+          $ref: "#/components/schemas/DestinationRef"
+        source_label:
+          type: string
+        route:
+          $ref: "#/components/schemas/Route"
+        attractions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Attraction"
+        suggested_days:
+          type: integer
+          minimum: 1
+        start_time:
+          type: string
+        arrival_time:
+          type: string
+        return_time:
+          type: string
+        people:
+          type: integer
+          minimum: 1
+        costs:
+          $ref: "#/components/schemas/CostBreakdown"
+        budget:
+          type: number
+          nullable: true
+        within_budget:
+          type: boolean
+          nullable: true
+          description: Null when no budget was supplied.
+        least_possible_budget:
+          type: number
+
+    DestinationRef:
+      type: object
+      required: [name, coordinates]
+      properties:
+        name:
+          type: string
+        coordinates:
+          $ref: "#/components/schemas/Coordinates"
+
+    Coordinates:
+      type: object
+      required: [lat, lon]
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lon:
+          type: number
+          minimum: -180
+          maximum: 180
+
+    Route:
+      type: object
+      required: [distance_km, duration_hours]
+      properties:
+        distance_km:
+          type: number
+          minimum: 0
+        duration_hours:
+          type: number
+          minimum: 0
+
+    Attraction:
+      type: object
+      required: [name, category, typical_hours, description]
+      properties:
+        name:
+          type: string
+        category:
+          type: string
+        typical_hours:
+          type: number
+          minimum: 0
+        description:
+          type: string
+
+    CostBreakdown:
+      type: object
+      required:
+        - distance_km
+        - fuel_litres
+        - fuel_cost
+        - food_cost
+        - hotel_cost
+        - total_cost
+        - fuel_cost_rounded
+        - food_cost_rounded
+        - hotel_cost_rounded
+        - buffer_cost
+        - total_estimate
+        - buffer_percent
+        - people
+        - trip_days
+        - nights
+        - details
+      properties:
+        distance_km:
+          type: number
+        fuel_litres:
+          type: number
+        fuel_cost:
+          type: number
+        food_cost:
+          type: number
+        hotel_cost:
+          type: number
+        total_cost:
+          type: number
+        fuel_cost_rounded:
+          type: number
+        food_cost_rounded:
+          type: number
+        hotel_cost_rounded:
+          type: number
+        buffer_cost:
+          type: number
+        total_estimate:
+          type: number
+        buffer_percent:
+          type: number
+        people:
+          type: integer
+        trip_days:
+          type: integer
+        nights:
+          type: integer
+          minimum: 0
+        details:
+          type: object
+          additionalProperties:
+            type: number
+
+    GenerationInfo:
+      type: object
+      required: [provider, model_used, fallback]
+      properties:
+        provider:
+          type: string
+          enum: [ollama, llamacpp, mock]
+        model_used:
+          type: string
+          description: Model used, or `template` for the offline itinerary.
+        fallback:
+          type: boolean
+          description: True when a live generator failed and the template was used.
+
+    PlanResponse:
+      type: object
+      required: [trip, itinerary, generation, warnings, generated_at]
+      properties:
+        trip:
+          $ref: "#/components/schemas/TripSummary"
+        itinerary:
+          type: string
+        generation:
+          $ref: "#/components/schemas/GenerationInfo"
+        warnings:
+          type: array
+          items:
+            type: string
+        generated_at:
+          type: string
+          format: date-time
+
+    TripSummaryResponse:
+      type: object
+      required: [trip, warnings, generated_at]
+      properties:
+        trip:
+          $ref: "#/components/schemas/TripSummary"
+        warnings:
+          type: array
+          items:
+            type: string
+        generated_at:
+          type: string
+          format: date-time
+
+    HealthResponse:
+      type: object
+      required: [status, version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        version:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorDetail"
+
+    ErrorDetail:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [validation_error, planning_failed, not_found]
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationDetail"
+
+    ValidationDetail:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+          description: Dotted path of the offending request field.
+        message:
+          type: string

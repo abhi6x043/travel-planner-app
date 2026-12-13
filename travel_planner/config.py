@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -36,6 +36,8 @@ class AppConfig:
     request_timeout: float = 20.0
     ai_timeout: float = 300.0
     ai_max_tokens: int = 2048
+
+    api_cors_origins: list[str] = field(default_factory=list)
 
 
 def _env(name: str, default: str) -> str:
@@ -117,6 +119,13 @@ def _env_choice(name: str, default: str, choices: tuple[str, ...]) -> str:
     return value
 
 
+def _env_list(name: str) -> list[str]:
+    raw = os.environ.get(name)
+    if raw in (None, ""):
+        return []
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
 def load_config() -> AppConfig:
     return AppConfig(
         user_label=_env("TP_USER_LABEL", "Home"),
@@ -150,4 +159,5 @@ def load_config() -> AppConfig:
         request_timeout=_env_float("TP_REQUEST_TIMEOUT", 20.0, exclusive_minimum=0.0),
         ai_timeout=_env_float("TP_AI_TIMEOUT", 300.0, exclusive_minimum=0.0),
         ai_max_tokens=_env_int("TP_AI_MAX_TOKENS", 2048, minimum=1),
+        api_cors_origins=_env_list("TP_API_CORS_ORIGINS"),
     )
