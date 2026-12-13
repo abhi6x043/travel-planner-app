@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import unittest
 from datetime import date, datetime
+from unittest.mock import patch
 
+from main import build_context, parse_args
 from travel_planner.ai_planner import MockItineraryGenerator, build_prompt
-from travel_planner.config import AppConfig
+from travel_planner.config import AppConfig, load_config
 from travel_planner.finance_calculator import FinanceCalculator, suggested_days
 from travel_planner.location_service import (
     LocationService,
@@ -16,7 +19,6 @@ from travel_planner.location_service import (
 )
 from travel_planner.models import Coordinates, Location
 from travel_planner.utils import parse_time, resolve_start_date
-from main import build_context, parse_args
 
 
 class HaversineTests(unittest.TestCase):
@@ -57,9 +59,11 @@ class MockLocationTests(unittest.TestCase):
 
 class CliValidationTests(unittest.TestCase):
     def _expect_parse_error(self, argv: list[str]) -> None:
-        with contextlib.redirect_stderr(io.StringIO()):
-            with self.assertRaises(SystemExit):
-                parse_args(argv)
+        with (
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaises(SystemExit),
+        ):
+            parse_args(argv)
 
     def test_rejects_zero_days(self) -> None:
         self._expect_parse_error(["Goa", "--days", "0"])
@@ -105,6 +109,51 @@ class StartDateTests(unittest.TestCase):
         self.assertEqual(parse_time("08:00", date(2030, 1, 2)), datetime(2030, 1, 2, 8, 0))
 
 
+class ConfigValidationTests(unittest.TestCase):
+    def test_invalid_values_fall_back_to_defaults(self) -> None:
+        env = {
+            "TP_FUEL_KMPL": "0",
+            "TP_USER_LAT": "200",
+            "TP_PEOPLE": "0",
+            "TP_MEALS_PER_DAY": "-1",
+            "TP_START_TIME": "25:00",
+            "TP_LOCATION_PROVIDER": "bogus",
+            "TP_AI_MAX_TOKENS": "0",
+            "TP_BUDGET_BUFFER": "-1",
+            "TP_REQUEST_TIMEOUT": "0",
+            "TP_FUEL_PRICE": "nan",
+        }
+        with (
+            patch.dict(os.environ, env, clear=True),
+            self.assertLogs("travel_planner.config", level="WARNING"),
+        ):
+            config = load_config()
+        self.assertEqual(config.fuel_kmpl, 14.0)
+        self.assertEqual(config.user_lat, 9.1750)
+        self.assertEqual(config.people, 2)
+        self.assertEqual(config.meals_per_day, 3)
+        self.assertEqual(config.default_start_time, "08:00")
+        self.assertEqual(config.location_provider, "osm")
+        self.assertEqual(config.ai_max_tokens, 2048)
+        self.assertEqual(config.budget_buffer_percent, 0.10)
+        self.assertEqual(config.request_timeout, 20.0)
+        self.assertEqual(config.fuel_price_per_litre, 107.0)
+
+    def test_valid_values_are_kept(self) -> None:
+        env = {
+            "TP_FUEL_KMPL": "18.5",
+            "TP_PEOPLE": "4",
+            "TP_START_TIME": "05:30",
+            "TP_AI_PROVIDER": "mock",
+        }
+        with patch.dict(os.environ, env, clear=True):
+            config = load_config()
+        self.assertEqual(config.fuel_kmpl, 18.5)
+        self.assertEqual(config.people, 4)
+        self.assertEqual(config.default_start_time, "05:30")
+        self.assertEqual(config.ai_provider, "mock")
+
+
 class SourceOverrideTests(unittest.TestCase):
     def test_parse_coordinates(self) -> None:
         self.assertEqual(parse_coordinates("12.5,77.5"), Coordinates(12.5, 77.5))
@@ -123,6 +172,20 @@ class SourceOverrideTests(unittest.TestCase):
         config = AppConfig(location_provider="mock", enrichment_provider="mock")
         context = build_context(config, "Coorg", 1, source="13.0,77.0")
         self.assertEqual(context.source_label, "13.0,77.0")
+
+    def test_mock_location_provider_does_not_geocode_source(self) -> None:
+        config = AppConfig(location_provider="mock")
+        with (
+            patch("travel_planner.location_service.geocode_place") as geocode,
+            self.assertLogs("travel_planner.location_service", level="WARNING"),
+        ):
+            service = LocationService(config, "Some Place")
+        geocode.assert_not_called()
+        self.assertEqual(service.source.name, "Some Place")
+        self.assertEqual(
+            service.source.coordinates,
+            Coordinates(config.user_lat, config.user_lon),
+        )
 
 
 class FinanceTests(unittest.TestCase):

@@ -276,7 +276,13 @@ class LlamaCppItineraryGenerator:
             )
             response.raise_for_status()
             return response.json()["choices"][0]["message"]["content"].strip()
-        except Exception as exc:
+        except (
+            requests.RequestException,
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+        ) as exc:
             logger.debug(
                 "llama.cpp chat completions failed, trying /completion: %s", exc
             )

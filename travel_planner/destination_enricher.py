@@ -3,7 +3,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import random
-from typing import List
 
 from .config import AppConfig
 from .models import Attraction
@@ -34,7 +33,7 @@ _TEMPLATES = {
 
 
 class MockEnricher:
-    def get_attractions(self, destination: str) -> List[Attraction]:
+    def get_attractions(self, destination: str) -> list[Attraction]:
         seed = int(hashlib.sha256(destination.strip().lower().encode()).hexdigest(), 16)
         rng = random.Random(seed)
         count = rng.randint(3, 6)
@@ -56,7 +55,7 @@ class WikipediaEnricher:
     def __init__(self, timeout: float = 20.0) -> None:
         self.timeout = timeout
 
-    def get_attractions(self, destination: str) -> List[Attraction]:
+    def get_attractions(self, destination: str) -> list[Attraction]:
         import requests
 
         search = requests.get(
@@ -93,7 +92,7 @@ class WikipediaEnricher:
         extracts.raise_for_status()
         pages = extracts.json().get("query", {}).get("pages", {})
 
-        attractions: List[Attraction] = []
+        attractions: list[Attraction] = []
         for page in pages.values():
             title = page.get("title", "Unknown")
             summary = (page.get("extract") or "").strip()
@@ -117,7 +116,7 @@ class DestinationEnricher:
         else:
             self.provider = self._mock
 
-    def get_attractions(self, destination: str) -> List[Attraction]:
+    def get_attractions(self, destination: str) -> list[Attraction]:
         try:
             attractions = self.provider.get_attractions(destination)
             if attractions:

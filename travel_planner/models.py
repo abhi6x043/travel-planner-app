@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List
 
 
 @dataclass(frozen=True)
@@ -56,9 +55,9 @@ class CostBreakdown:
     people: int
     trip_days: int
     nights: int
-    details: Dict[str, float] = field(default_factory=dict)
+    details: dict[str, float] = field(default_factory=dict)
 
-    def as_dict(self) -> Dict[str, object]:
+    def as_dict(self) -> dict[str, object]:
         return {
             "distance_km": round(self.distance_km, 2),
             "fuel_litres": round(self.fuel_litres, 2),
@@ -84,7 +83,7 @@ class PlanContext:
     destination: Location
     source_label: str
     route: RouteInfo
-    attractions: List[Attraction]
+    attractions: list[Attraction]
     suggested_days: int
     start_time: str
     arrival_time: str

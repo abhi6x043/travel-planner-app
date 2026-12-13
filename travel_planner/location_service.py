@@ -147,16 +147,24 @@ class LocationService:
         name = source.strip()
         coordinates = parse_coordinates(name)
         if coordinates is None:
-            try:
-                coordinates = geocode_place(name, config.request_timeout)
-            except Exception as exc:
+            if config.location_provider != "osm":
                 logger.warning(
-                    "could not geocode '%s' (%s); using configured coordinates",
+                    "mock location provider cannot geocode '%s'; "
+                    "using configured coordinates",
                     name,
-                    exc,
                 )
-                logger.debug("source geocoding failure details", exc_info=True)
                 coordinates = Coordinates(config.user_lat, config.user_lon)
+            else:
+                try:
+                    coordinates = geocode_place(name, config.request_timeout)
+                except Exception as exc:
+                    logger.warning(
+                        "could not geocode '%s' (%s); using configured coordinates",
+                        name,
+                        exc,
+                    )
+                    logger.debug("source geocoding failure details", exc_info=True)
+                    coordinates = Coordinates(config.user_lat, config.user_lon)
         return Location(name=name, coordinates=coordinates)
 
     def route_to(self, destination_name: str) -> RouteInfo:
