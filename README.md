@@ -12,7 +12,7 @@ deterministic mocks (with a logged message) when a service is unavailable.
 
 - Deterministic mock routing (distance, driving time, destination coordinates)
 - Real routing via OpenStreetMap (Nominatim geocoding + OSRM directions)
-- Budget estimate: fuel (round trip), food, and hotel per night for two travellers
+- Budget estimate: fuel (round trip), food for the configured travellers, and hotel per night
 - Attraction discovery via mock data or the Wikipedia API
 - Itinerary generation via Ollama, llama.cpp, or an offline template fallback
 - Structured JSON output for integration with other tools
@@ -85,6 +85,10 @@ python3 main.py Coorg --budget 12000
 python3 main.py Coorg --set-source "Kochi"
 python3 main.py Coorg --set-source "9.9312,76.2673"
 
+# With the mock location provider, place names are not geocoded; the configured
+# origin coordinates are used instead (explicit lat,lon still works).
+python3 main.py Coorg --location-provider mock --set-source "Kochi"
+
 # Force offline mock data and template itinerary
 python3 main.py Ooty --location-provider mock --enrichment-provider mock --ai-provider mock
 
@@ -112,7 +116,9 @@ Each run (except `--json`) also saves the itinerary to
 The date is the trip start date. The saved file is the generated itinerary (the
 prompt already includes the trip details and budget, so the model writes the
 summary itself). A small footer records the LLM actually used (`template` for the
-mock/fallback itinerary) and the date the itinerary was generated.
+mock/fallback itinerary) and the date the itinerary was generated. Because the
+filename has no timestamp, planning the same destination for the same date
+overwrites the previous file.
 
 Pass `--budget N` to plan within a target. The app compares `N` with the total
 estimate (rounded, including buffer) and prints either "within budget" with the
@@ -136,7 +142,7 @@ suggest trims.
 | `--ai-provider` | `ollama` (default), `llamacpp`, or `mock` |
 | `--model` | Ollama model name |
 | `--show-prompt` | Print the generated LLM prompt |
-| `--json` | Print the structured plan as JSON |
+| `--json` | Print the structured trip context as JSON |
 | `-v, --verbose` | Show debug logging |
 | `-q, --quiet` | Only show errors |
 
@@ -155,8 +161,7 @@ environment variables:
 | `TP_FUEL_PRICE` | `107.0` | Fuel price per litre (Rs.) |
 | `TP_FOOD_PER_MEAL` | `150.0` | Food cost per person per meal (Rs.) |
 | `TP_MEALS_PER_DAY` | `3` | Meals per day |
-| `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per night, 2 beds (Rs.) |
-| `TP_HOTEL_BEDS` | `2` | Beds per room |
+| `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per night (Rs.) |
 | `TP_BUDGET_BUFFER` | `0.10` | Contingency buffer added to the total (fraction) |
 | `TP_SIGHTSEEING_HOURS` | `6.0` | Sightseeing hours per day |
 | `TP_START_TIME` | `08:00` | Default departure time |
@@ -167,15 +172,21 @@ environment variables:
 | `TP_OLLAMA_MODEL` | `gemma4:e2b` | Ollama model |
 | `TP_LLAMA_CPP_URL` | `http://localhost:8080` | llama.cpp server endpoint |
 | `TP_REQUEST_TIMEOUT` | `20.0` | HTTP timeout (seconds) |
-| `TP_AI_TIMEOUT` | `300.0` | Read timeout per streamed LLM chunk (seconds) |
+| `TP_AI_TIMEOUT` | `300.0` | HTTP/read timeout for LLM requests (seconds) |
 | `TP_AI_MAX_TOKENS` | `2048` | Maximum tokens the LLM may generate |
 
 `TP_USER_LABEL`/`TP_USER_LAT`/`TP_USER_LON` set the default origin; override it
 per run with `--set-source`.
 
+Invalid configuration values (non-numeric, out of range, malformed `HH:MM`, or an
+unknown provider) are ignored with a warning and the built-in default is used.
+Coordinates must be within ±90° latitude and ±180° longitude, and fuel economy,
+timeouts, sightseeing hours, travellers, meals and token limits must be positive.
+
 The fuel estimate covers the round trip (`distance * 2`). Food scales with trip
-days. Hotel is charged per **night** (check-in at noon, check-out noon next day),
-so a stay of `N` days has `N - 1` nights and a one-day trip has no hotel cost.
+days, meals per day and travellers. Hotel is charged per **night** (check-in at
+noon, check-out noon next day), so a stay of `N` days has `N - 1` nights and a
+one-day trip has no hotel cost.
 The console and prompt show approximate costs rounded up to the next Rs. 100,
 plus a contingency buffer (`TP_BUDGET_BUFFER`, default 10%) on the subtotal, and
 a final total estimate including that buffer.
@@ -198,8 +209,8 @@ spec/                            Original specification and plan
 
 ## How It Works
 
-1. Build a `RouteInfo` from the predefined source to the destination
-   (mock or OSM).
+1. Build a `RouteInfo` from the configured source (or `--set-source`) to the
+   destination (mock or OSM).
 2. Fetch attractions (mock or Wikipedia) and suggest days of stay.
 3. Estimate the budget with `FinanceCalculator`.
 4. Assemble a `PlanContext` with timing and costs.
@@ -217,7 +228,7 @@ read timeout. Before generating it checks `GET /api/tags`:
 - If Ollama is unreachable, the app fails fast with a clear message and falls
   back to the template itinerary.
 - If the configured model is not installed, it uses the smallest installed model
-  and prints which one it picked (override with `--model`).
+  and logs which one it picked (override with `--model`).
 - Raise `TP_AI_TIMEOUT` or `TP_AI_MAX_TOKENS` for larger models or longer
   itineraries.
 
