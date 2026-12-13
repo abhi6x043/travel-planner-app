@@ -108,11 +108,11 @@ a future start date; if the date is today, in the past, or malformed, the
 planner falls back to tomorrow and logs a notice.
 
 Each run (except `--json`) also saves the itinerary to
-`itinerary/<Destination>-<Model>-<YYYYMMDD-HHMMSS>.md`, e.g.
-`itinerary/Coorg-ollama-20261212-181628.md`. The saved file is the generated
-itinerary (the prompt already includes the trip details and budget, so the model
-writes the summary itself). The model name is the one actually used (`template`
-for the mock/fallback itinerary).
+`itinerary/<Destination>-<YYYY-MM-DD>.md`, e.g. `itinerary/Coorg-2026-12-20.md`.
+The date is the trip start date. The saved file is the generated itinerary (the
+prompt already includes the trip details and budget, so the model writes the
+summary itself). A small footer records the LLM actually used (`template` for the
+mock/fallback itinerary) and the date the itinerary was generated.
 
 Pass `--budget N` to plan within a target. The app compares `N` with the total
 estimate (rounded, including buffer) and prints either "within budget" with the

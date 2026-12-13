@@ -236,16 +236,20 @@ def _safe_slug(value: str) -> str:
     return cleaned.replace(" ", "_") or "trip"
 
 
-def write_itinerary(context: PlanContext, itinerary: str, model_name: str) -> Path:
+def write_itinerary(
+    context: PlanContext,
+    itinerary: str,
+    model_name: str,
+    trip_date: date | None = None,
+) -> Path:
     directory = Path("itinerary")
     directory.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    filename = (
-        f"{_safe_slug(context.destination.name)}-"
-        f"{_safe_slug(model_name)}-{timestamp}.md"
-    )
+    generated_on = datetime.now()
+    trip_day = (trip_date or generated_on.date()).isoformat()
+    filename = f"{_safe_slug(context.destination.name)}-{trip_day}.md"
     path = directory / filename
-    path.write_text(itinerary.rstrip() + "\n", encoding="utf-8")
+    footer = f"*LLM used: {model_name} | Date generated: {generated_on:%Y-%m-%d}*"
+    path.write_text(itinerary.rstrip() + "\n\n" + footer + "\n", encoding="utf-8")
     return path
 
 
@@ -337,7 +341,9 @@ def main(argv: list[str] | None = None) -> int:
         itinerary = planner.plan(context)
         print(itinerary)
         try:
-            path = write_itinerary(context, itinerary, planner.model_used)
+            path = write_itinerary(
+                context, itinerary, planner.model_used, start_date
+            )
         except OSError as exc:
             logger.error("could not save itinerary to disk: %s", exc)
             return 1
