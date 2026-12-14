@@ -137,7 +137,7 @@ class ConfigValidationTests(unittest.TestCase):
         self.assertEqual(config.ai_max_tokens, 2048)
         self.assertEqual(config.budget_buffer_percent, 0.10)
         self.assertEqual(config.request_timeout, 20.0)
-        self.assertEqual(config.fuel_price_per_litre, 107.0)
+        self.assertEqual(config.fuel_price_per_litre, 115.0)
 
     def test_valid_values_are_kept(self) -> None:
         env = {
@@ -206,10 +206,10 @@ class SourceOverrideTests(unittest.TestCase):
 
 class FinanceTests(unittest.TestCase):
     def test_fuel_round_trip(self) -> None:
-        config = AppConfig(fuel_kmpl=14.0, fuel_price_per_litre=107.0)
+        config = AppConfig(fuel_kmpl=14.0, fuel_price_per_litre=115.0)
         result = FinanceCalculator(config).estimate(140.0, trip_days=1, people=2)
         self.assertAlmostEqual(result.fuel_litres, 20.0, places=6)
-        self.assertAlmostEqual(result.fuel_cost, 2140.0, places=6)
+        self.assertAlmostEqual(result.fuel_cost, 2300.0, places=6)
 
     def test_food_and_hotel(self) -> None:
         config = AppConfig(
@@ -248,7 +248,7 @@ class FinanceTests(unittest.TestCase):
             + result.food_cost_rounded
             + result.hotel_cost_rounded
         )
-        self.assertEqual(result.fuel_cost_rounded, 2200.0)
+        self.assertEqual(result.fuel_cost_rounded, 2300.0)
         self.assertEqual(result.food_cost_rounded, 900.0)
         self.assertEqual(result.hotel_cost_rounded, 0.0)
         self.assertEqual(result.buffer_cost, 400.0)

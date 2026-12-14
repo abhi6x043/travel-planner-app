@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from travel_planner import __version__
@@ -23,6 +25,13 @@ from travel_planner.api.service import PlanningService
 from travel_planner.config import AppConfig, load_config
 
 logger = logging.getLogger("travel_planner.api")
+
+_WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+_UI_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; "
+    "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 _DESCRIPTION = (
     "Synchronous HTTP interface for the AI Travel Planner. Submit a trip request "
@@ -54,6 +63,17 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             allow_methods=["*"],
             allow_headers=["*"],
         )
+
+    @app.middleware("http")
+    async def ui_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.startswith("/assets/"):
+            response.headers["Content-Security-Policy"] = _UI_CSP
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
@@ -119,6 +139,16 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
             )
         )
         return JSONResponse(status_code=500, content=payload.model_dump(mode="json"))
+
+    app.mount(
+        "/assets",
+        StaticFiles(directory=_WEB_DIR / "assets"),
+        name="assets",
+    )
+
+    @app.get("/", include_in_schema=False)
+    def index() -> FileResponse:
+        return FileResponse(_WEB_DIR / "index.html", media_type="text/html")
 
     @app.get("/health", response_model=HealthResponse, tags=["Health"])
     def health() -> HealthResponse:

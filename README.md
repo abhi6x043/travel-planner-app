@@ -4,8 +4,9 @@ A Python command-line road-trip planner. Give it a destination and it estimates
 distance, driving time and budget, gathers places to visit, and generates a
 day-by-day itinerary using a local LLM (Ollama or llama.cpp).
 
-It also ships with a small synchronous HTTP API so the planner can be driven
-from a future frontend, `curl`, or the built-in Swagger UI.
+It also ships with a local web interface and a small synchronous HTTP API, so
+the planner can be used in a browser, from `curl`, or through the built-in
+Swagger UI.
 
 The source location is a predefined user location (lat/long). By default the
 app uses live OpenStreetMap, Wikipedia and Ollama providers, and falls back to
@@ -18,6 +19,8 @@ deterministic mocks (with a logged message) when a service is unavailable.
 - Budget estimate: fuel (round trip), food for the configured travellers, and hotel per night
 - Attraction discovery via mock data or the Wikipedia API
 - Itinerary generation via Ollama, llama.cpp, or an offline template fallback
+- A responsive, offline-safe web UI with animated preparation, skeleton loading, and an accessible plan view
+- Safe Markdown rendering for generated itineraries (headings, lists, emphasis, tables, code blocks)
 - Structured JSON output for integration with other tools
 
 ## System Requirements
@@ -137,6 +140,32 @@ spare amount, or "NOT possible" with the least possible budget and shortfall.
 The prompt tells the LLM to respect the budget or explain why it cannot and
 suggest trims.
 
+## Web UI
+
+Start the service and open <http://127.0.0.1:8000/>:
+
+```bash
+python3 serve.py
+```
+
+The web interface is served same-origin at `/`, with its assets under
+`/assets/`. Only `destination` is required. Optional controls shape the trip:
+days, departure time, start date, travellers, budget, and origin. Location,
+enrichment, and itinerary providers plus the model name are service
+configuration and are intentionally not shown as page controls.
+
+For deterministic UI checks with mock providers:
+
+```bash
+TP_LOCATION_PROVIDER=mock TP_ENRICHMENT_PROVIDER=mock TP_AI_PROVIDER=mock python3 serve.py
+```
+
+The page uses a strict Content Security Policy, no remote fonts, no external
+requests, and no build step. Keyboard focus, reduced motion, mobile reflow, and
+the full state flow are covered in `tests/test_web_ui.py` and
+`specs/002-planner-web-ui/quickstart.md`. The persisted `ui-ux-pro-max` design
+system lives under `design-system/travel-planner-ui/`.
+
 ## HTTP API
 
 The planner is also exposed as a synchronous HTTP API with interactive
@@ -151,6 +180,7 @@ Open <http://127.0.0.1:8000/docs> for Swagger UI (or `/redoc` for ReDoc).
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| `GET` | `/` | Web interface |
 | `POST` | `/api/v1/plans` | Complete plan: itinerary plus structured trip summary |
 | `POST` | `/api/v1/trip-summary` | Structured trip facts only; no LLM call |
 | `GET` | `/health` | Readiness check; does not contact providers |
@@ -227,7 +257,7 @@ environment variables:
 | `TP_USER_LON` | `76.5022` | Source longitude |
 | `TP_PEOPLE` | `2` | Travellers |
 | `TP_FUEL_KMPL` | `14.0` | Fuel economy (km/l) |
-| `TP_FUEL_PRICE` | `107.0` | Fuel price per litre (Rs.) |
+| `TP_FUEL_PRICE` | `115.0` | Fuel price per litre (Rs.) |
 | `TP_FOOD_PER_MEAL` | `150.0` | Food cost per person per meal (Rs.) |
 | `TP_MEALS_PER_DAY` | `3` | Meals per day |
 | `TP_HOTEL_PER_DAY` | `2000.0` | Hotel cost per night (Rs.) |
@@ -279,8 +309,14 @@ travel_planner/
   destination_enricher.py        Mock and Wikipedia attraction discovery
   ai_planner.py                  Prompt builder and itinerary generators
   utils.py                       Time and currency helpers
+  web/
+    index.html                   Same-origin web interface shell
+    assets/styles.css            Responsive visual system and motion
+    assets/app.js                State flow, validation, and safe rendering
 tests/test_core.py               Core unit tests
 tests/test_api_*.py              HTTP API contract and integration tests
+tests/test_web_ui.py             Web UI serving and static-contract tests
+design-system/travel-planner-ui/ Persisted ui-ux-pro-max design system
 specs/<NNN>-<feature>/           Active Spec Kit specs, plans and tasks
 spec/archive/                    Archived original specification and plan
 .specify/                        Spec Kit configuration and scripts
@@ -330,15 +366,23 @@ once, and return a non-zero exit code; `Ctrl+C` exits with code 130.
 
 ```bash
 python3 -m unittest discover -s tests -v
+python3 -m unittest tests.test_web_ui -v
 ruff check .
 ```
 
 API tests force mock providers, so the full suite runs without network access or
-a running LLM.
+a running LLM. The web UI tests are hermetic serving and static-contract checks;
+the browser walkthrough is documented in the feature quickstart.
+
+Cross-check the JavaScript syntax after editing the UI:
+
+```bash
+node --check travel_planner/web/assets/app.js
+```
 
 ## Roadmap
 
-- Frontend UI and itinerary listing built on the HTTP API
+- Saved itinerary history and shareable trip links
 - Real restaurant and hotel lookups instead of fixed prices
 - Driving suggestions based on road conditions (e.g. avoid night driving)
 - Additional map providers and richer attraction data

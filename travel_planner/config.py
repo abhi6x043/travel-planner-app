@@ -17,7 +17,7 @@ class AppConfig:
 
     people: int = 2
     fuel_kmpl: float = 14.0
-    fuel_price_per_litre: float = 107.0
+    fuel_price_per_litre: float = 115.0
     food_per_person_per_meal: float = 150.0
     meals_per_day: int = 3
     hotel_per_day: float = 2000.0
@@ -133,7 +133,7 @@ def load_config() -> AppConfig:
         user_lon=_env_float("TP_USER_LON", 76.5022, minimum=-180.0, maximum=180.0),
         people=_env_int("TP_PEOPLE", 2, minimum=1),
         fuel_kmpl=_env_float("TP_FUEL_KMPL", 14.0, exclusive_minimum=0.0),
-        fuel_price_per_litre=_env_float("TP_FUEL_PRICE", 107.0, minimum=0.0),
+        fuel_price_per_litre=_env_float("TP_FUEL_PRICE", 115.0, minimum=0.0),
         food_per_person_per_meal=_env_float("TP_FOOD_PER_MEAL", 150.0, minimum=0.0),
         meals_per_day=_env_int("TP_MEALS_PER_DAY", 3, minimum=1),
         hotel_per_day=_env_float("TP_HOTEL_PER_DAY", 2000.0, minimum=0.0),
