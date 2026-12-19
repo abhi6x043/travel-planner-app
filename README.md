@@ -12,6 +12,8 @@ The source location is a predefined user location (lat/long). By default the
 app uses live OpenStreetMap, Wikipedia and Ollama providers, and falls back to
 deterministic mocks (with a logged message) when a service is unavailable.
 
+![Travel Planner web interface](docs/screenshots/web-ui.png)
+
 ## Features
 
 - Deterministic mock routing (distance, driving time, destination coordinates)
@@ -317,6 +319,7 @@ tests/test_core.py               Core unit tests
 tests/test_api_*.py              HTTP API contract and integration tests
 tests/test_web_ui.py             Web UI serving and static-contract tests
 design-system/travel-planner-ui/ Persisted ui-ux-pro-max design system
+docs/screenshots/                README screenshots
 specs/<NNN>-<feature>/           Active Spec Kit specs, plans and tasks
 spec/archive/                    Archived original specification and plan
 .specify/                        Spec Kit configuration and scripts
