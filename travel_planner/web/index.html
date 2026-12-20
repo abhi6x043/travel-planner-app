@@ -78,101 +78,9 @@
             </ul>
           </div>
 
-          <div class="composer-wrap">
-            <div class="composer">
-              <div class="composer-top">
-                <span class="composer-label">Plan a new route</span>
-                <span class="composer-step">01 / 02</span>
-              </div>
-
-              <div class="destination-field">
-                <label for="destination">Destination</label>
-                <div class="destination-shell">
-                  <svg
-                    class="field-icon"
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    focusable="false"
-                  >
-                    <path d="M12 21s6-5.4 6-11a6 6 0 10-12 0c0 5.6 6 11 6 11z" />
-                    <circle cx="12" cy="10" r="2.2" />
-                  </svg>
-                  <input
-                    id="destination"
-                    name="destination"
-                    type="text"
-                    maxlength="200"
-                    autocomplete="off"
-                    autocapitalize="words"
-                    spellcheck="false"
-                    placeholder="Munnar, Goa, Hampi..."
-                    required
-                    aria-required="true"
-                    aria-describedby="destination-help destination-error"
-                  />
-                </div>
-                <div class="destination-row">
-                  <p id="destination-help" class="field-hint">
-                    A city, town, or landmark is enough.
-                  </p>
-                  <div class="quick-picks" aria-label="Suggested destinations">
-                    <button type="button" class="chip" data-destination="Munnar">
-                      Munnar
-                    </button>
-                    <button type="button" class="chip" data-destination="Goa">
-                      Goa
-                    </button>
-                    <button type="button" class="chip" data-destination="Hampi">
-                      Hampi
-                    </button>
-                  </div>
-                </div>
-                <p id="destination-error" class="field-error" hidden></p>
-              </div>
-
-              <div class="composer-grid">
-                <div class="mini-field">
-                  <label for="date">Start date</label>
-                  <input
-                    id="date"
-                    name="date"
-                    type="date"
-                    aria-describedby="date-error"
-                  />
-                  <p id="date-error" class="field-error" hidden></p>
-                </div>
-                <div class="mini-field">
-                  <label for="start">Leave at</label>
-                  <input
-                    id="start"
-                    name="start"
-                    type="time"
-                    aria-describedby="start-error"
-                  />
-                  <p id="start-error" class="field-error" hidden></p>
-                </div>
-              </div>
-
-              <button id="submit-plan" class="button button-primary" type="submit">
-                <span>Build my trip</span>
-                <svg
-                  class="button-icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </button>
-              <p class="composer-foot">
-                Nothing is booked. You get the plan, the numbers, and the open road.
-              </p>
-            </div>
-
-            <div class="composer-note" aria-hidden="true">
-              <span class="composer-note-dot"></span>
-              A calm, complete trip brief — not another tab graveyard.
-            </div>
+          <div class="hero-mark" aria-hidden="true">
+            <span class="composer-note-dot"></span>
+            A calm, complete trip brief — not another tab graveyard.
           </div>
         </section>
 
@@ -191,166 +99,257 @@
         </div>
 
         <section
-          id="preferences"
-          class="trip-brief"
-          aria-labelledby="preferences-title"
+          id="trip-builder"
+          class="trip-builder"
+          aria-labelledby="trip-builder-title"
         >
-          <div class="brief-head">
+          <div class="builder-head">
             <div>
-              <p class="eyebrow">Fine-tune</p>
-              <h2 id="preferences-title" class="brief-title">Shape the trip</h2>
+              <p class="eyebrow">Plan a new route</p>
+              <h2 id="trip-builder-title" class="builder-title">
+                Build your trip brief
+              </h2>
             </div>
-            <p class="brief-note">
-              Optional. Leave anything blank and the planner uses its defaults.
+            <p class="builder-note">
+              Destination, timing, and numbers in one place. Optional details use
+              the planner's defaults.
             </p>
           </div>
 
-          <div class="brief-grid">
-            <div class="brief-card">
-              <div class="brief-card-head">
-                <label for="days">Days on the road</label>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <rect x="4" y="5" width="16" height="15" rx="3" />
-                  <path d="M8 3v4M16 3v4M4 10h16" />
-                </svg>
-              </div>
-              <div class="stepper">
-                <button
-                  type="button"
-                  class="stepper-button"
-                  data-step-target="days"
-                  data-step="-1"
-                  aria-label="Decrease days"
-                  aria-controls="days"
-                >
-                  &minus;
-                </button>
-                <input
-                  id="days"
-                  name="days"
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputmode="numeric"
-                  placeholder="Auto"
-                  aria-describedby="days-error"
-                />
-                <button
-                  type="button"
-                  class="stepper-button"
-                  data-step-target="days"
-                  data-step="1"
-                  aria-label="Increase days"
-                  aria-controls="days"
-                >
-                  +
-                </button>
-              </div>
-              <p id="days-error" class="field-error" hidden></p>
-            </div>
-
-            <div class="brief-card">
-              <div class="brief-card-head">
-                <label for="people">Travellers</label>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <circle cx="9" cy="8" r="3" />
-                  <path d="M3.5 19c.7-3.2 2.6-5 5.5-5s4.8 1.8 5.5 5" />
-                  <path d="M16 5.5a3 3 0 010 5.5M17 14c2.4.3 3.8 1.9 4.3 4.5" />
-                </svg>
-              </div>
-              <div class="stepper">
-                <button
-                  type="button"
-                  class="stepper-button"
-                  data-step-target="people"
-                  data-step="-1"
-                  aria-label="Decrease travellers"
-                  aria-controls="people"
-                >
-                  &minus;
-                </button>
-                <input
-                  id="people"
-                  name="people"
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputmode="numeric"
-                  placeholder="Auto"
-                  aria-describedby="people-error"
-                />
-                <button
-                  type="button"
-                  class="stepper-button"
-                  data-step-target="people"
-                  data-step="1"
-                  aria-label="Increase travellers"
-                  aria-controls="people"
-                >
-                  +
-                </button>
-              </div>
-              <p id="people-error" class="field-error" hidden></p>
-            </div>
-
-            <div class="brief-card brief-card--budget">
-              <div class="brief-card-head">
-                <label for="budget">Budget</label>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="M4 7h16v11H4zM4 10h16" />
-                  <circle cx="16.5" cy="14.5" r="1.2" />
-                </svg>
-              </div>
-              <div class="money-field">
-                <span aria-hidden="true">Rs.</span>
-                <input
-                  id="budget"
-                  name="budget"
-                  type="number"
-                  min="0"
-                  step="1"
-                  inputmode="decimal"
-                  placeholder="No limit"
-                  aria-describedby="budget-error"
-                />
-              </div>
-              <div class="budget-picks" aria-label="Budget shortcuts">
-                <button type="button" class="chip chip--small" data-budget="15000">
-                  15k
-                </button>
-                <button type="button" class="chip chip--small" data-budget="30000">
-                  30k
-                </button>
-                <button type="button" class="chip chip--small" data-budget="50000">
-                  50k
-                </button>
-                <button type="button" class="chip chip--small" data-budget="">
-                  No limit
-                </button>
-              </div>
-              <p id="budget-error" class="field-error" hidden></p>
-            </div>
-
-            <div class="brief-card brief-card--source">
-              <div class="brief-card-head">
-                <label for="source">Starting from</label>
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <circle cx="12" cy="12" r="8" />
-                  <path d="M12 4v3M12 17v3M4 12h3M17 12h3" />
-                </svg>
-              </div>
+          <div class="destination-field">
+            <label for="destination">Destination</label>
+            <div class="destination-shell">
+              <svg
+                class="field-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M12 21s6-5.4 6-11a6 6 0 10-12 0c0 5.6 6 11 6 11z" />
+                <circle cx="12" cy="10" r="2.2" />
+              </svg>
               <input
-                id="source"
-                name="source"
+                id="destination"
+                name="destination"
                 type="text"
                 maxlength="200"
                 autocomplete="off"
-                placeholder="Place name or coordinates"
-                aria-describedby="source-error"
+                autocapitalize="words"
+                spellcheck="false"
+                placeholder="Munnar, Goa, Hampi..."
+                required
+                aria-required="true"
+                aria-describedby="destination-help destination-error"
               />
-              <p id="source-error" class="field-error" hidden></p>
             </div>
+            <div class="destination-row">
+              <p id="destination-help" class="field-hint">
+                A city, town, or landmark is enough.
+              </p>
+              <div class="quick-picks" aria-label="Suggested destinations">
+                <button type="button" class="chip" data-destination="Munnar">
+                  Munnar
+                </button>
+                <button type="button" class="chip" data-destination="Goa">
+                  Goa
+                </button>
+                <button type="button" class="chip" data-destination="Hampi">
+                  Hampi
+                </button>
+              </div>
+            </div>
+            <p id="destination-error" class="field-error" hidden></p>
           </div>
+
+          <fieldset class="details-group">
+            <legend class="details-legend">
+              Optional details
+              <span>Leave anything blank and the planner uses its defaults.</span>
+            </legend>
+            <div class="details-grid">
+              <div class="detail-field">
+                <label for="date">Start date</label>
+                <input
+                  id="date"
+                  name="date"
+                  type="date"
+                  aria-describedby="date-error"
+                />
+                <p id="date-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="detail-field">
+                <label for="start">Leave at</label>
+                <input
+                  id="start"
+                  name="start"
+                  type="time"
+                  aria-describedby="start-error"
+                />
+                <p id="start-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="detail-field">
+                <div class="detail-field-head">
+                  <label for="days">Days on the road</label>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <rect x="4" y="5" width="16" height="15" rx="3" />
+                    <path d="M8 3v4M16 3v4M4 10h16" />
+                  </svg>
+                </div>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-button"
+                    data-step-target="days"
+                    data-step="-1"
+                    aria-label="Decrease days"
+                    aria-controls="days"
+                  >
+                    &minus;
+                  </button>
+                  <input
+                    id="days"
+                    name="days"
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="Auto"
+                    aria-describedby="days-error"
+                  />
+                  <button
+                    type="button"
+                    class="stepper-button"
+                    data-step-target="days"
+                    data-step="1"
+                    aria-label="Increase days"
+                    aria-controls="days"
+                  >
+                    +
+                  </button>
+                </div>
+                <p id="days-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="detail-field">
+                <div class="detail-field-head">
+                  <label for="people">Travellers</label>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="9" cy="8" r="3" />
+                    <path d="M3.5 19c.7-3.2 2.6-5 5.5-5s4.8 1.8 5.5 5" />
+                    <path d="M16 5.5a3 3 0 010 5.5M17 14c2.4.3 3.8 1.9 4.3 4.5" />
+                  </svg>
+                </div>
+                <div class="stepper">
+                  <button
+                    type="button"
+                    class="stepper-button"
+                    data-step-target="people"
+                    data-step="-1"
+                    aria-label="Decrease travellers"
+                    aria-controls="people"
+                  >
+                    &minus;
+                  </button>
+                  <input
+                    id="people"
+                    name="people"
+                    type="number"
+                    min="1"
+                    step="1"
+                    inputmode="numeric"
+                    placeholder="Auto"
+                    aria-describedby="people-error"
+                  />
+                  <button
+                    type="button"
+                    class="stepper-button"
+                    data-step-target="people"
+                    data-step="1"
+                    aria-label="Increase travellers"
+                    aria-controls="people"
+                  >
+                    +
+                  </button>
+                </div>
+                <p id="people-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="detail-field detail-field--budget">
+                <div class="detail-field-head">
+                  <label for="budget">Budget</label>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M4 7h16v11H4zM4 10h16" />
+                    <circle cx="16.5" cy="14.5" r="1.2" />
+                  </svg>
+                </div>
+                <div class="money-field">
+                  <span aria-hidden="true">Rs.</span>
+                  <input
+                    id="budget"
+                    name="budget"
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputmode="decimal"
+                    placeholder="No limit"
+                    aria-describedby="budget-error"
+                  />
+                </div>
+                <div class="budget-picks" aria-label="Budget shortcuts">
+                  <button type="button" class="chip chip--small" data-budget="15000">
+                    15k
+                  </button>
+                  <button type="button" class="chip chip--small" data-budget="30000">
+                    30k
+                  </button>
+                  <button type="button" class="chip chip--small" data-budget="50000">
+                    50k
+                  </button>
+                  <button type="button" class="chip chip--small" data-budget="">
+                    No limit
+                  </button>
+                </div>
+                <p id="budget-error" class="field-error" hidden></p>
+              </div>
+
+              <div class="detail-field detail-field--source">
+                <div class="detail-field-head">
+                  <label for="source">Starting from</label>
+                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <circle cx="12" cy="12" r="8" />
+                    <path d="M12 4v3M12 17v3M4 12h3M17 12h3" />
+                  </svg>
+                </div>
+                <input
+                  id="source"
+                  name="source"
+                  type="text"
+                  maxlength="200"
+                  autocomplete="off"
+                  placeholder="Place name or coordinates"
+                  aria-describedby="source-error"
+                />
+                <p id="source-error" class="field-error" hidden></p>
+              </div>
+            </div>
+          </fieldset>
+
+          <button id="submit-plan" class="button button-primary" type="submit">
+            <span>Build my trip</span>
+            <svg
+              class="button-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+          <p class="composer-foot">
+            Nothing is booked. You get the plan, the numbers, and the open road.
+          </p>
         </section>
       </form>
 
@@ -361,173 +360,56 @@
         aria-busy="true"
         hidden
       >
-        <div class="prep-head">
-          <div>
-            <p class="eyebrow">In progress</p>
-            <h2 id="preparation-title" class="state-title" tabindex="-1">
-              Building your route
-            </h2>
+        <div id="loading-stage-section" class="loading-top">
+          <div class="prep-head">
+            <div>
+              <p class="eyebrow">In progress</p>
+              <h2 id="preparation-title" class="state-title" tabindex="-1">
+                Building your route
+              </h2>
+              <p class="state-copy">
+                Gathering the drive, the stops, the timing, and the budget. You can
+                cancel and edit at any point.
+              </p>
+            </div>
+          </div>
+
+          <div class="loading-showcase">
+            <div
+              id="loading-stage"
+              class="loading-stage-svg"
+              aria-hidden="true"
+            ></div>
+            <div class="status-card">
+              <span class="status-pulse" aria-hidden="true"></span>
+              <p
+                id="status-phrase"
+                class="status-phrase"
+                role="status"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                Gathering destination details
+              </p>
+              <p class="status-note">The planner is working locally.</p>
+            </div>
+          </div>
+
+          <p id="long-wait" class="long-wait" hidden>
+            This is taking a little longer than usual. The local model may still be
+            writing your itinerary. Keep waiting, or cancel and edit your trip.
+          </p>
+        </div>
+
+        <div id="skeleton-section" class="loading-plan">
+          <div class="skeleton-head">
+            <p class="eyebrow">Loading your itinerary</p>
             <p class="state-copy">
-              Gathering the drive, the stops, the timing, and the budget. You can
-              cancel and edit at any point.
+              The route, budget, stops, and day-by-day plan will appear below.
             </p>
           </div>
-          <div class="status-card">
-            <span class="status-pulse" aria-hidden="true"></span>
-            <p
-              id="status-phrase"
-              class="status-phrase"
-              role="status"
-              aria-live="polite"
-              aria-atomic="true"
-            >
-              Gathering destination details
-            </p>
-            <p class="status-note">The planner is working locally.</p>
-          </div>
-        </div>
 
-        <div id="travel-illustrations" class="illustrations" aria-hidden="true">
-          <div class="illustration-card">
-            <svg
-              class="travel-svg"
-              viewBox="0 0 200 140"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect class="svg-sky" x="0" y="0" width="200" height="140" rx="18" />
-              <circle class="svg-sun" cx="160" cy="32" r="12" />
-              <path
-                class="svg-cloud"
-                d="M30 38c0-6 5-10 11-10 4 0 7 2 9 5 2-1 4-2 6-2 6 0 10 4 10 10H30z"
-              />
-              <path
-                class="svg-line route-dash"
-                d="M26 108c34-26 54 18 86-6 20-15 34-42 58-58"
-              />
-              <g class="plane">
-                <path
-                  class="svg-plane-wing"
-                  d="M112 60l34-16-9 20 15 7-12 5-8-10-12 4z"
-                />
-                <path
-                  class="svg-plane-body"
-                  d="M118 64l24-12-4 11 10 5-9 3-7-6-9 3z"
-                />
-              </g>
-              <circle class="svg-dot" cx="26" cy="108" r="4" />
-              <circle class="svg-dot" cx="170" cy="44" r="4" />
-            </svg>
-            <p class="illustration-label">Mapping the route</p>
-          </div>
-
-          <div class="illustration-card">
-            <svg
-              class="travel-svg"
-              viewBox="0 0 200 140"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect class="svg-sky" x="0" y="0" width="200" height="140" rx="18" />
-              <path class="svg-map" d="M26 34l42-14 46 14 44-14v82l-44 14-46-14-42 14z" />
-              <path class="svg-map-fold" d="M68 20v82M114 34v82" />
-              <path
-                class="svg-line route-dash"
-                d="M42 92c18-26 34-10 50-28 14-16 24-18 50-18"
-              />
-              <g class="pin">
-                <path
-                  class="svg-pin"
-                  d="M108 76c0 10-14 24-14 24S80 86 80 76a14 14 0 1128 0z"
-                />
-                <circle class="svg-pin-dot" cx="94" cy="75" r="5" />
-              </g>
-              <g class="compass">
-                <circle class="svg-compass-face" cx="158" cy="98" r="20" />
-                <path class="svg-compass-needle" d="M158 84l6 14-6 14-6-14z" />
-                <circle class="svg-compass-dot" cx="158" cy="98" r="2.5" />
-              </g>
-            </svg>
-            <p class="illustration-label">Scouting places</p>
-          </div>
-
-          <div class="illustration-card">
-            <svg
-              class="travel-svg"
-              viewBox="0 0 200 140"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect class="svg-sky" x="0" y="0" width="200" height="140" rx="18" />
-              <path class="svg-hill" d="M0 84l34-30 30 30 34-42 44 42 32-26 26 26v46H0z" />
-              <rect class="svg-road" x="0" y="98" width="200" height="42" />
-              <path class="svg-road-line road-dash" d="M0 119h200" />
-              <g class="car">
-                <path
-                  class="svg-car-body"
-                  d="M54 94c4-10 12-16 26-16h30c12 0 20 6 26 16l6 10H48z"
-                />
-                <path
-                  class="svg-car-window"
-                  d="M72 80h22v12H64c2-5 5-9 8-12zM116 80h-16v12h30c-3-6-8-10-14-12z"
-                />
-                <circle class="svg-wheel" cx="68" cy="106" r="9" />
-                <circle class="svg-wheel-dot" cx="68" cy="106" r="4" />
-                <circle class="svg-wheel" cx="132" cy="106" r="9" />
-                <circle class="svg-wheel-dot" cx="132" cy="106" r="4" />
-              </g>
-              <circle class="svg-dot" cx="24" cy="62" r="3" />
-              <circle class="svg-dot" cx="178" cy="52" r="3" />
-            </svg>
-            <p class="illustration-label">Checking the drive</p>
-          </div>
-
-          <div class="illustration-card">
-            <svg
-              class="travel-svg"
-              viewBox="0 0 200 140"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect class="svg-sky" x="0" y="0" width="200" height="140" rx="18" />
-              <g class="suitcase">
-                <path
-                  class="svg-suitcase-handle"
-                  d="M82 42V30c0-5 4-8 9-8h18c5 0 9 3 9 8v12"
-                />
-                <rect
-                  class="svg-suitcase"
-                  x="50"
-                  y="42"
-                  width="100"
-                  height="76"
-                  rx="12"
-                />
-                <path class="svg-suitcase-band" d="M76 42v76M124 42v76" />
-                <rect
-                  class="svg-suitcase-label"
-                  x="86"
-                  y="62"
-                  width="28"
-                  height="16"
-                  rx="4"
-                />
-              </g>
-              <rect class="svg-stamp" x="28" y="26" width="34" height="26" rx="4" />
-              <rect class="svg-stamp" x="140" y="74" width="34" height="26" rx="4" />
-              <path class="svg-stamp-line" d="M35 36h20M35 42h14M147 84h20M147 90h14" />
-              <circle class="svg-dot" cx="172" cy="34" r="4" />
-            </svg>
-            <p class="illustration-label">Packing the plan</p>
-          </div>
-        </div>
-
-        <p id="long-wait" class="long-wait" hidden>
-          This is taking a little longer than usual. The local model may still be
-          writing your itinerary. Keep waiting, or cancel and edit your trip.
-        </p>
-
-        <div id="skeleton" class="skeleton" aria-hidden="true">
+          <div id="skeleton" class="skeleton" aria-hidden="true">
           <div class="skeleton-grid">
             <div class="skeleton-card" data-region="route">
               <div class="skeleton-heading"></div>
@@ -563,6 +445,7 @@
             <div class="skeleton-line"></div>
             <div class="skeleton-line skeleton-line--medium"></div>
             <div class="skeleton-line skeleton-line--short"></div>
+          </div>
           </div>
         </div>
 
@@ -691,6 +574,13 @@
       <p>
         Travel Planner estimates costs from the planning service and never stores your
         trip. Bring a backup plan for unfamiliar roads.
+      </p>
+      <p class="site-attribution">
+        Loading icons from
+        <a href="./assets/vendor/licenses/ATTRIBUTION.md">Lucide</a>
+        (<a href="./assets/vendor/licenses/Lucide-LICENSE.txt">license</a>) and line
+        drawing from
+        <a href="./assets/vendor/licenses/Vivus-LICENSE.txt">Vivus</a> (MIT).
       </p>
     </footer>
   </body>
