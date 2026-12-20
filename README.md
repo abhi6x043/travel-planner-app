@@ -79,7 +79,7 @@ constants (fuel economy, prices, travellers) and expected outputs. `plan.md`
 records the module and task breakdown and `tasks.md` tracks progress.
 
 The earlier handwritten specification and plan are preserved under
-`spec/archive/` for historical reference and are no longer edited.
+`specs/archive/` for historical reference and are no longer edited.
 
 
 ## Usage
@@ -151,10 +151,18 @@ python3 serve.py
 ```
 
 The web interface is served same-origin at `/`, with its assets under
-`/assets/`. Only `destination` is required. Optional controls shape the trip:
-days, departure time, start date, travellers, budget, and origin. Location,
-enrichment, and itinerary providers plus the model name are service
-configuration and are intentionally not shown as page controls.
+`/assets/`. Destination, timing, and optional trip details live in one unified
+trip-builder section with a single submit action. Only `destination` is
+required; optional controls shape the trip: days, departure time, start date,
+travellers, budget, and origin. Location, enrichment, and itinerary providers
+plus the model name are service configuration and are intentionally not shown
+as page controls.
+
+While a plan is being built, the preparation view shows one sequential Lucide
+line-diagram stage at a time synced with its status phrase above a plan-shaped
+skeleton. The loading icons and line-drawing animation (Vivus) are vendored
+locally under `assets/vendor/`, with license notices linked from the footer;
+reduced-motion and unavailable-animation paths fall back to static line icons.
 
 For deterministic UI checks with mock providers:
 
@@ -165,8 +173,9 @@ TP_LOCATION_PROVIDER=mock TP_ENRICHMENT_PROVIDER=mock TP_AI_PROVIDER=mock python
 The page uses a strict Content Security Policy, no remote fonts, no external
 requests, and no build step. Keyboard focus, reduced motion, mobile reflow, and
 the full state flow are covered in `tests/test_web_ui.py` and
-`specs/002-planner-web-ui/quickstart.md`. The persisted `ui-ux-pro-max` design
-system lives under `design-system/travel-planner-ui/`.
+`specs/002-planner-web-ui/quickstart.md`, with the unified flow and loading
+sequence documented in `specs/003-unified-trip-flow/`. The persisted
+`ui-ux-pro-max` design system lives under `design-system/travel-planner-ui/`.
 
 ## HTTP API
 
@@ -315,13 +324,16 @@ travel_planner/
     index.html                   Same-origin web interface shell
     assets/styles.css            Responsive visual system and motion
     assets/app.js                State flow, validation, and safe rendering
+    assets/loading-stages.js     Vendored Lucide loading icons + stage phrases
+    assets/vendor/vivus.module.js Local Vivus line-drawing ES module
+    assets/vendor/licenses/      Lucide, Feather and Vivus license notices
 tests/test_core.py               Core unit tests
 tests/test_api_*.py              HTTP API contract and integration tests
 tests/test_web_ui.py             Web UI serving and static-contract tests
 design-system/travel-planner-ui/ Persisted ui-ux-pro-max design system
 docs/screenshots/                README screenshots
 specs/<NNN>-<feature>/           Active Spec Kit specs, plans and tasks
-spec/archive/                    Archived original specification and plan
+specs/archive/                   Archived original specification and plan
 .specify/                        Spec Kit configuration and scripts
 ```
 

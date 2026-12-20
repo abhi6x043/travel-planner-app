@@ -1,16 +1,14 @@
+import { LUCIDE_ICONS, STAGES } from "./loading-stages.js";
+
 const API_URL = "/api/v1/plans";
-const PHRASES = Object.freeze([
-  "Gathering destination details",
-  "Finding the best routes",
-  "Curating your itinerary",
-  "Scouting hidden gems",
-  "Balancing the budget",
-  "Mapping the scenic drive",
-  "Packing the plan",
-  "Checking the details",
-]);
 const PHRASE_INTERVAL_MS = 4000;
 const LONG_WAIT_MS = 20000;
+const STAGE_DRAW_DURATION = 110;
+const SVG_NS = ["http:", "//www.w3.org", "/2000/svg"].join("");
+const GENERIC_ICON_PATHS = Object.freeze([
+  "M5 12h14",
+  "M12 5v14",
+]);
 
 const FIELD_IDS = Object.freeze({
   destination: "destination",
@@ -39,6 +37,7 @@ const dom = {
   errorList: document.getElementById("form-error-list"),
   preparationView: document.getElementById("preparation-view"),
   preparationTitle: document.getElementById("preparation-title"),
+  loadingStage: document.getElementById("loading-stage"),
   statusPhrase: document.getElementById("status-phrase"),
   longWait: document.getElementById("long-wait"),
   cancelRequest: document.getElementById("cancel-request"),
@@ -67,10 +66,15 @@ const state = {
   abortController: null,
   phraseTimer: null,
   longWaitTimer: null,
-  phraseIndex: 0,
+  stageIndex: 0,
+  stageToken: 0,
+  vivus: null,
   lastPayload: null,
   lastValues: null,
 };
+
+let animationAvailable = true;
+let vivusModulePromise = null;
 
 function makeElement(tagName, className = "", text = "") {
   const element = document.createElement(tagName);
@@ -96,8 +100,37 @@ function setState(nextState) {
   dom.planView.setAttribute("aria-busy", "false");
 }
 
+function prefersReducedMotion() {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
 function setPhrase(text) {
   dom.statusPhrase.textContent = text;
+}
+
+function destroyVivus() {
+  if (state.vivus === null) {
+    return;
+  }
+  try {
+    state.vivus.stop();
+    state.vivus.destroy();
+  } catch {
+    // Ignore cleanup failures from the optional animation library.
+  }
+  state.vivus = null;
+}
+
+function clearStageMount() {
+  destroyVivus();
+  state.stageToken += 1;
+  if (dom.loadingStage) {
+    dom.loadingStage.replaceChildren();
+    dom.loadingStage.classList.remove("is-static");
+  }
 }
 
 function clearPreparationTimers() {
@@ -109,6 +142,7 @@ function clearPreparationTimers() {
     window.clearTimeout(state.longWaitTimer);
     state.longWaitTimer = null;
   }
+  clearStageMount();
 }
 
 function invalidateRequest() {
@@ -120,19 +154,115 @@ function invalidateRequest() {
   clearPreparationTimers();
 }
 
-function advancePhrase() {
-  state.phraseIndex = (state.phraseIndex + 1) % PHRASES.length;
-  setPhrase(PHRASES[state.phraseIndex]);
+function loadVivus() {
+  if (!animationAvailable) {
+    return Promise.resolve(null);
+  }
+  if (vivusModulePromise === null) {
+    vivusModulePromise = import("./vendor/vivus.module.js")
+      .then((module) => module.default || null)
+      .catch(() => {
+        animationAvailable = false;
+        return null;
+      });
+  }
+  return vivusModulePromise;
+}
+
+function createStageSvg(stage) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "loading-stage-icon");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.6");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("focusable", "false");
+
+  const paths = LUCIDE_ICONS[stage.icon] || GENERIC_ICON_PATHS;
+  for (const pathData of paths) {
+    const path = document.createElementNS(SVG_NS, "path");
+    path.setAttribute("d", pathData);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function drawStage(stage) {
+  if (!dom.loadingStage) {
+    return;
+  }
+  destroyVivus();
+  state.stageToken += 1;
+  const token = state.stageToken;
+  const svg = createStageSvg(stage);
+  dom.loadingStage.replaceChildren(svg);
+  dom.loadingStage.classList.remove("is-static");
+
+  if (prefersReducedMotion() || !animationAvailable) {
+    dom.loadingStage.classList.add("is-static");
+    return;
+  }
+
+  loadVivus().then((Vivus) => {
+    if (
+      token !== state.stageToken ||
+      state.phraseTimer === null ||
+      !svg.isConnected
+    ) {
+      return;
+    }
+    if (!Vivus) {
+      dom.loadingStage.classList.add("is-static");
+      return;
+    }
+    try {
+      const instance = new Vivus(
+        svg,
+        {
+          type: "oneByOne",
+          start: "manual",
+          duration: STAGE_DRAW_DURATION,
+          animTimingFunction: Vivus.EASE_OUT,
+          pathTimingFunction: Vivus.EASE,
+        },
+        () => {},
+      );
+      state.vivus = instance;
+      instance.play();
+    } catch {
+      dom.loadingStage.classList.add("is-static");
+    }
+  });
+}
+
+function renderStage() {
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  if (!stage) {
+    setPhrase("Building your route");
+    return;
+  }
+  setPhrase(stage.phrase);
+  drawStage(stage);
+}
+
+function advanceStage() {
+  if (STAGES.length === 0) {
+    return;
+  }
+  state.stageIndex = (state.stageIndex + 1) % STAGES.length;
+  renderStage();
 }
 
 function startPreparation() {
   clearPreparationTimers();
-  state.phraseIndex = 0;
-  setPhrase(PHRASES[0]);
+  state.stageIndex = 0;
   dom.longWait.hidden = true;
   setState("preparing");
   dom.preparationTitle.focus({ preventScroll: true });
-  state.phraseTimer = window.setInterval(advancePhrase, PHRASE_INTERVAL_MS);
+  renderStage();
+  state.phraseTimer = window.setInterval(advanceStage, PHRASE_INTERVAL_MS);
   state.longWaitTimer = window.setTimeout(() => {
     dom.longWait.hidden = false;
   }, LONG_WAIT_MS);
@@ -1203,9 +1333,7 @@ dom.newTrip.addEventListener("click", () => {
   });
 });
 window.addEventListener("pagehide", () => {
-  if (state.abortController !== null) {
-    state.abortController.abort();
-  }
+  invalidateRequest();
 });
 
-setPhrase(PHRASES[0]);
+setPhrase(STAGES[0] ? STAGES[0].phrase : "Building your route");
