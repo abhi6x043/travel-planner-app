@@ -21,7 +21,7 @@ Removed sections:
 
 Follow-up TODOs:
   - None. Legacy `spec/spec.md` and `spec/plan.md` were archived to
-    `spec/archive/`, and `README.md` documents the default Spec Kit workflow.
+    `specs/archive/`, and `README.md` documents the default Spec Kit workflow.
 -->
 
 # AI Travel Planner Constitution
@@ -59,8 +59,9 @@ outputs; `plan.md` records the module and task breakdown; `tasks.md` tracks the
 implementation steps. Every implementation MUST trace to a spec clause, and spec
 changes MUST accompany the code that realizes them. Changes MUST flow through
 `/speckit.analyze` and `/speckit.implement` for consistency. Legacy `spec/`
-documents are historical and MUST be archived, not extended. README
-documentation MUST stay consistent with shipped behavior. Rationale:
+documents are historical and MUST be archived under `specs/archive/`, not
+extended. README documentation MUST stay consistent with shipped behavior.
+Rationale:
 traceability prevents silent drift between intended and actual behavior.
 
 ### IV. Test-First Quality Gates (NON-NEGOTIABLE)
@@ -112,8 +113,9 @@ budget they are shown.
   default Spec Kit commands (`/speckit.specify`, `/speckit.plan`,
   `/speckit.tasks`, `/speckit.analyze`, `/speckit.implement`).
 - Any behavior change MUST update the active feature spec/plan and the README in
-  the same change. Legacy `spec/` documents MUST be archived once superseded and
-  MUST NOT be edited as living specifications.
+  the same change. Legacy `spec/` documents MUST be archived under
+  `specs/archive/` once superseded and MUST NOT be edited as living
+  specifications.
 - Complexity and deferrals MUST be justified in the change description; prefer
   the simplest design that satisfies the spec (YAGNI).
 - Diagnostics MUST use the `logging` module with meaningful messages; provider
