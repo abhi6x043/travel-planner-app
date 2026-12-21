@@ -58,6 +58,13 @@ def section_for(html: str, element_id: str) -> str:
     return match.group(0)
 
 
+def function_body(source: str, name: str) -> str:
+    start = source.index(f"function {name}(")
+    next_match = re.search(r"\n(?:async )?function ", source[start + 1 :])
+    end = start + 1 + next_match.start() if next_match else len(source)
+    return source[start:end]
+
+
 class WebUiServingTests(unittest.TestCase):
     def setUp(self) -> None:
         self.client = build_client()
@@ -413,6 +420,235 @@ class WebUiStaticContractTests(unittest.TestCase):
         self.assertIn("./assets/vendor/licenses/Lucide-LICENSE.txt", self.html)
         self.assertIn("./assets/vendor/licenses/Vivus-LICENSE.txt", self.html)
         self.assertIn("export default Vivus", self.vivus_js)
+
+
+class ExportUiContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = read_text(INDEX_PATH)
+        cls.css = read_text(STYLES_PATH)
+        cls.js = read_text(SCRIPT_PATH)
+
+    def test_export_controls_live_inside_plan_view(self) -> None:
+        plan_view = section_for(self.html, "plan-view")
+        for element_id in ("export-plan", "export-status", "export-error"):
+            with self.subTest(element_id=element_id):
+                self.assertIn(f'id="{element_id}"', plan_view)
+        self.assertIn('class="plan-actions"', plan_view)
+        self.assertLess(
+            plan_view.index('class="plan-actions"'),
+            plan_view.index('id="export-status"'),
+        )
+        self.assertLess(
+            plan_view.index('id="export-status"'),
+            plan_view.index('id="export-error"'),
+        )
+        form_match = re.search(
+            r'<form\b[^>]*\bid="trip-form"[^>]*>.*?</form>',
+            self.html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(form_match)
+        self.assertNotIn('id="export-plan"', form_match.group(0))
+
+    def test_export_button_has_accessible_name_and_decorative_icon(self) -> None:
+        plan_view = section_for(self.html, "plan-view")
+        button = tag_for(self.html, "export-plan")
+        self.assertIn("<button", button)
+        self.assertIn('type="button"', button)
+        self.assertIn("Export PDF", plan_view)
+        self.assertIn('aria-hidden="true"', plan_view)
+        self.assertIn('focusable="false"', plan_view)
+        actions = re.search(
+            r'<div class="plan-actions">.*?</div>',
+            plan_view,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(actions)
+        self.assertIn('id="export-plan"', actions.group(0))
+        self.assertIn('id="new-trip"', actions.group(0))
+
+    def test_export_status_and_error_are_polite_live_regions(self) -> None:
+        status = tag_for(self.html, "export-status")
+        self.assertIn('role="status"', status)
+        self.assertIn('aria-live="polite"', status)
+        error = tag_for(self.html, "export-error")
+        self.assertIn('role="status"', error)
+        self.assertIn('aria-live="polite"', error)
+        self.assertIn("hidden", error)
+        self.assertIn('id="export-retry"', self.html)
+        self.assertIn('id="export-print"', self.html)
+        self.assertIn("Try again", self.html)
+        self.assertIn("Print instead", self.html)
+
+    def test_export_js_wiring_contract(self) -> None:
+        for token in (
+            '"/api/v1/plans/pdf"',
+            "state.currentPlan",
+            "state.exportController",
+            "state.exportRequestId",
+            "state.exportBusy",
+            "window.fetch",
+            ".blob()",
+            "URL.createObjectURL",
+            "URL.revokeObjectURL",
+            "Content-Disposition",
+            "AbortController",
+            "export-plan",
+            "handleExport",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.js)
+
+    def test_export_does_not_use_unsafe_html_or_inline_handlers(self) -> None:
+        for token in ("innerHTML", "insertAdjacentHTML", "document.write"):
+            with self.subTest(token=token):
+                self.assertNotIn(token, self.js)
+        self.assertNotRegex(self.html, r"\son[a-z]+=")
+
+    def test_plan_action_and_export_styles_exist(self) -> None:
+        self.assertIn(".plan-actions", self.css)
+        self.assertIn(".export-error", self.css)
+        self.assertIn("#export-plan", self.css)
+
+    def test_export_always_uses_direct_pdf_download(self) -> None:
+        handle_export = function_body(self.js, "handleExport")
+        self.assertNotIn("printPlan", handle_export)
+        self.assertNotIn("planNeedsPrintFallback", self.js)
+        self.assertNotIn("PDF_SAFE_PATTERN", self.js)
+        self.assertIn("window.fetch(EXPORT_URL", handle_export)
+        self.assertIn("state.currentPlan", handle_export)
+        for token in (
+            "printPlan",
+            "window.print",
+            "afterprint",
+            "document.title",
+        ):
+            with self.subTest(token=token):
+                self.assertIn(token, self.js)
+
+    def test_export_busy_state_and_duplicate_suppression(self) -> None:
+        self.assertIn("state.exportBusy = busy", self.js)
+        self.assertIn("setExportBusy(true)", self.js)
+        self.assertIn("setExportBusy(false)", self.js)
+        self.assertIn("dom.exportPlan.disabled = busy", self.js)
+        self.assertIn('setAttribute("aria-busy", busy ? "true" : "false")', self.js)
+        self.assertIn('EXPORT_BUSY_LABEL = "Preparing PDF..."', self.js)
+        self.assertIn("if (!state.currentPlan || state.exportBusy)", self.js)
+        self.assertIn('announceExport("Preparing your PDF.")', self.js)
+        self.assertIn('announceExport("PDF downloaded.")', self.js)
+
+    def test_export_failure_recovery_and_error_panel(self) -> None:
+        self.assertIn(
+            "We could not create the PDF. Your plan is still here.", self.html
+        )
+        self.assertIn('id="export-retry"', self.html)
+        self.assertIn('id="export-print"', self.html)
+        self.assertIn("showExportError", self.js)
+        self.assertIn("hideExportError", self.js)
+        self.assertIn("EXPORT_ERROR_MESSAGE", self.js)
+        self.assertIn("dom.exportRetry.addEventListener", self.js)
+        self.assertIn("dom.exportPrint.addEventListener", self.js)
+        self.assertIn("dom.exportError.hidden = false", self.js)
+        self.assertIn("dom.exportError.hidden = true", self.js)
+
+    def test_export_reset_aborts_and_ignores_stale_responses(self) -> None:
+        self.assertIn("abortExport({ clearPlan: true })", self.js)
+        self.assertIn("abortExport({ clearPlan: false })", self.js)
+        self.assertIn("state.exportRequestId += 1", self.js)
+        self.assertIn("state.exportController.abort()", self.js)
+        self.assertIn("requestId !== state.exportRequestId", self.js)
+        self.assertIn("state.currentPlan = safePlan", self.js)
+        self.assertIn("state.currentPlan = null", self.js)
+        self.assertIn('window.addEventListener("pagehide"', self.js)
+        self.assertIn("state.exportController", self.js)
+        self.assertIn("AbortController()", self.js)
+
+    def test_export_announcements_are_polite_and_do_not_steal_focus(self) -> None:
+        self.assertIn('announceExport("Preparing your PDF.")', self.js)
+        status = tag_for(self.html, "export-status")
+        self.assertIn('aria-live="polite"', status)
+        for function_name in (
+            "announceExport",
+            "setExportBusy",
+            "hideExportError",
+            "showExportError",
+            "abortExport",
+        ):
+            with self.subTest(function_name=function_name):
+                self.assertNotIn(".focus(", function_body(self.js, function_name))
+
+    def test_export_responsive_action_styles_exist(self) -> None:
+        mobile_block = self.css.split("@media (max-width: 640px)", 1)[1]
+        self.assertIn(".plan-actions", mobile_block)
+        self.assertIn(".plan-actions .button", mobile_block)
+        self.assertIn("flex: 1 1 auto", mobile_block)
+        self.assertIn("min-height: 44px", self.css)
+        self.assertIn(".plan-actions .button:focus-visible", self.css)
+        self.assertIn(".export-error-actions", self.css)
+        self.assertIn("flex-wrap: wrap", self.css)
+
+    def test_export_stays_same_origin_and_sends_no_telemetry(self) -> None:
+        self.assertIn('const EXPORT_URL = "/api/v1/plans/pdf";', self.js)
+        self.assertIn("window.fetch(EXPORT_URL", self.js)
+        self.assertNotRegex(self.js, r"window\.fetch\(\s*['\"]https?://")
+        for token in (
+            "sendBeacon",
+            "XMLHttpRequest",
+            "gtag",
+            "analytics",
+            "telemetry",
+            "google",
+        ):
+            with self.subTest(token=token):
+                self.assertNotIn(token, self.js.lower())
+        self.assertNotIn("fonts.googleapis.com", self.css)
+        self.assertNotIn("@import", self.css)
+        self.assertNotIn("https://", self.html)
+        self.assertNotIn("http://", self.html)
+
+    def test_export_does_not_render_server_error_details(self) -> None:
+        handle_export = function_body(self.js, "handleExport")
+        self.assertIn("showExportError();", handle_export)
+        self.assertNotIn("showExportError(data", handle_export)
+        self.assertNotIn("showExportError(server", handle_export)
+        self.assertIn("throw new Error(\"export_failed\")", handle_export)
+        self.assertNotIn("error.message", handle_export)
+
+    def test_export_csp_allows_only_self_connections(self) -> None:
+        response = build_client().get("/")
+        self.assertEqual(response.status_code, 200, response.text)
+        csp = response.headers["content-security-policy"]
+        self.assertIn("default-src 'self'", csp)
+        self.assertIn("connect-src 'self'", csp)
+        self.assertNotIn("unsafe-inline", csp)
+        self.assertNotIn("unsafe-eval", csp)
+
+    def test_print_styles_hide_chrome_and_keep_content_readable(self) -> None:
+        self.assertIn("@media print", self.css)
+        print_block = self.css.split("@media print", 1)[1]
+        self.assertIn("@page", print_block)
+        self.assertIn("size: A4", print_block)
+        self.assertIn("margin: 16mm", print_block)
+        for selector in (
+            ".site-header",
+            ".hero",
+            "#trip-form",
+            "#preparation-view",
+            "#error-view",
+            ".site-footer",
+            ".plan-actions",
+            "#export-status",
+            "#export-error",
+        ):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, print_block)
+        self.assertIn("display: none", print_block)
+        self.assertIn("background: #ffffff", print_block)
+        self.assertIn("color: #000000", print_block)
+        self.assertIn("break-after: avoid", print_block)
+        self.assertIn("table-header-group", print_block)
+        self.assertIn("break-inside: avoid", print_block)
 
 
 if __name__ == "__main__":

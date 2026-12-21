@@ -1119,6 +1119,72 @@ input[aria-invalid="true"] {
   font-size: 0.82rem;
 }
 
+.plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.plan-actions .button,
+.plan-actions .button-primary {
+  width: auto;
+  margin-top: 0;
+}
+
+.plan-actions .button-primary {
+  padding: 0.8rem 1.15rem;
+  box-shadow: 0 10px 22px rgba(234, 88, 12, 0.28);
+}
+
+.plan-actions .button-primary:hover .button-icon {
+  transform: translateY(2px);
+}
+
+.plan-actions .button:focus-visible {
+  outline-color: var(--color-paper);
+}
+
+#export-plan[aria-busy="true"] {
+  cursor: progress;
+}
+
+.notice.export-error {
+  border-color: #fecaca;
+  border-left-color: var(--color-destructive);
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.export-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.export-error-actions .button {
+  width: auto;
+  margin-top: 0;
+  border-color: rgba(127, 29, 29, 0.35);
+  color: inherit;
+}
+
+.export-error-actions .button:hover {
+  border-color: #7f1d1d;
+  background: rgba(127, 29, 29, 0.06);
+}
+
+@media (max-width: 640px) {
+  .plan-actions {
+    width: 100%;
+  }
+
+  .plan-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -2154,5 +2220,99 @@ input[aria-invalid="true"] {
   .loading-stage-svg path {
     stroke-dasharray: none !important;
     stroke-dashoffset: 0 !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10.5pt;
+    overflow: visible !important;
+  }
+
+  .aurora,
+  .grain,
+  .site-header,
+  .hero,
+  #trip-form,
+  #preparation-view,
+  #error-view,
+  .site-footer,
+  .plan-actions,
+  #export-status,
+  #export-error {
+    display: none !important;
+  }
+
+  .page-shell {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .plan-head,
+  .summary-card,
+  .plan-section,
+  .notice,
+  .budget-banner,
+  .error-card {
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border-color: #bbbbbb !important;
+  }
+
+  .plan-head {
+    padding: 0 0 1rem;
+  }
+
+  .plan-head .eyebrow,
+  .plan-meta,
+  .summary-label,
+  .field-label,
+  .muted {
+    color: #333333 !important;
+  }
+
+  .budget-banner {
+    border: 1px solid #bbbbbb !important;
+  }
+
+  h2,
+  h3,
+  h4,
+  .plan-section > h3,
+  .summary-card h3 {
+    break-after: avoid;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .summary-card,
+  .attraction-card,
+  .budget-banner {
+    break-inside: avoid;
+  }
+
+  .plan-section,
+  .itinerary,
+  .itinerary-table-wrap,
+  table {
+    break-inside: auto;
+  }
+
+  a {
+    color: #000000 !important;
+    text-decoration: none;
   }
 }

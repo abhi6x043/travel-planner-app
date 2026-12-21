@@ -1,9 +1,14 @@
 import { LUCIDE_ICONS, STAGES } from "./loading-stages.js";
 
 const API_URL = "/api/v1/plans";
+const EXPORT_URL = "/api/v1/plans/pdf";
 const PHRASE_INTERVAL_MS = 4000;
 const LONG_WAIT_MS = 20000;
 const STAGE_DRAW_DURATION = 110;
+const EXPORT_READY_LABEL = "Export PDF";
+const EXPORT_BUSY_LABEL = "Preparing PDF...";
+const EXPORT_ERROR_MESSAGE =
+  "We could not create the PDF. Your plan is still here.";
 const SVG_NS = ["http:", "//www.w3.org", "/2000/svg"].join("");
 const GENERIC_ICON_PATHS = Object.freeze([
   "M5 12h14",
@@ -54,6 +59,13 @@ const dom = {
   itinerary: document.getElementById("itinerary"),
   appStatus: document.getElementById("app-status"),
   newTrip: document.getElementById("new-trip"),
+  exportPlan: document.getElementById("export-plan"),
+  exportPlanLabel: document.getElementById("export-plan-label"),
+  exportStatus: document.getElementById("export-status"),
+  exportError: document.getElementById("export-error"),
+  exportErrorMessage: document.getElementById("export-error-message"),
+  exportRetry: document.getElementById("export-retry"),
+  exportPrint: document.getElementById("export-print"),
   errorView: document.getElementById("error-view"),
   errorTitle: document.getElementById("error-title"),
   errorMessage: document.getElementById("error-message"),
@@ -71,6 +83,10 @@ const state = {
   vivus: null,
   lastPayload: null,
   lastValues: null,
+  currentPlan: null,
+  exportController: null,
+  exportRequestId: 0,
+  exportBusy: false,
 };
 
 let animationAvailable = true;
@@ -151,6 +167,7 @@ function invalidateRequest() {
     state.abortController.abort();
     state.abortController = null;
   }
+  abortExport({ clearPlan: true });
   clearPreparationTimers();
 }
 
@@ -284,6 +301,232 @@ function announce(message) {
   window.requestAnimationFrame(() => {
     dom.appStatus.textContent = message;
   });
+}
+
+function announceExport(message) {
+  if (!dom.exportStatus) {
+    return;
+  }
+  dom.exportStatus.textContent = "";
+  window.requestAnimationFrame(() => {
+    dom.exportStatus.textContent = message;
+  });
+}
+
+function setExportBusy(busy) {
+  state.exportBusy = busy;
+  if (!dom.exportPlan) {
+    return;
+  }
+  dom.exportPlan.disabled = busy;
+  dom.exportPlan.setAttribute("aria-busy", busy ? "true" : "false");
+  if (dom.exportPlanLabel) {
+    dom.exportPlanLabel.textContent = busy
+      ? EXPORT_BUSY_LABEL
+      : EXPORT_READY_LABEL;
+  }
+}
+
+function hideExportError() {
+  if (dom.exportError) {
+    dom.exportError.hidden = true;
+  }
+}
+
+function showExportError(message = EXPORT_ERROR_MESSAGE) {
+  if (dom.exportErrorMessage) {
+    dom.exportErrorMessage.textContent = message;
+  }
+  if (dom.exportError) {
+    dom.exportError.hidden = false;
+  }
+  announceExport(message);
+}
+
+function abortExport({ clearPlan = false } = {}) {
+  state.exportRequestId += 1;
+  if (state.exportController !== null) {
+    state.exportController.abort();
+    state.exportController = null;
+  }
+  setExportBusy(false);
+  hideExportError();
+  if (dom.exportStatus) {
+    dom.exportStatus.textContent = "";
+  }
+  if (clearPlan) {
+    state.currentPlan = null;
+  }
+}
+
+function buildLocalExportFilename(plan) {
+  const trip =
+    plan && typeof plan === "object" && plan.trip && typeof plan.trip === "object"
+      ? plan.trip
+      : {};
+  const destination =
+    trip.destination && typeof trip.destination === "object"
+      ? trip.destination.name
+      : "";
+  const raw = typeof destination === "string" ? destination : "";
+  const ascii = (
+    typeof raw.normalize === "function" ? raw.normalize("NFKD") : raw
+  ).replace(/[\u0300-\u036f]/g, "");
+  let sanitized = ascii
+    .replace(/[^A-Za-z0-9]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/^-+|-+$/g, "");
+  if (!sanitized) {
+    sanitized = "Trip";
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  return `Travel-Plan-${sanitized}-${today}.pdf`;
+}
+
+function parseContentDispositionFilename(headerValue) {
+  if (typeof headerValue !== "string" || !headerValue) {
+    return null;
+  }
+  const extended = /filename\*\s*=\s*([^;]+)/i.exec(headerValue);
+  if (extended) {
+    let value = extended[1].trim().replace(/^["']|["']$/g, "");
+    const parts = value.split("''");
+    if (parts.length > 1) {
+      value = parts.slice(1).join("''");
+    }
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      // Keep the raw value when it is not valid percent-encoding.
+    }
+    value = value.replace(/[\r\n]/g, "").split(/[\\/]/).pop();
+    if (value) {
+      return value;
+    }
+  }
+  const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(headerValue);
+  if (plain) {
+    const value = (plain[1] ?? plain[2] ?? "")
+      .trim()
+      .replace(/[\r\n]/g, "")
+      .split(/[\\/]/)
+      .pop();
+    if (value) {
+      return value;
+    }
+  }
+  return null;
+}
+
+function printPlan(plan = state.currentPlan) {
+  if (typeof window.print !== "function") {
+    showExportError();
+    return;
+  }
+  const filename = buildLocalExportFilename(plan);
+  const previousTitle = document.title;
+  let restored = false;
+  const restoreTitle = () => {
+    if (restored) {
+      return;
+    }
+    restored = true;
+    document.title = previousTitle;
+    window.removeEventListener("afterprint", restoreTitle);
+  };
+  document.title = filename;
+  window.addEventListener("afterprint", restoreTitle);
+  window.setTimeout(restoreTitle, 1500);
+  try {
+    window.print();
+  } catch {
+    restoreTitle();
+    showExportError();
+  }
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  link.hidden = true;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function handleExport() {
+  if (!state.currentPlan || state.exportBusy) {
+    return;
+  }
+
+  hideExportError();
+  state.exportRequestId += 1;
+  const requestId = state.exportRequestId;
+  if (state.exportController !== null) {
+    state.exportController.abort();
+  }
+  const controller = new AbortController();
+  state.exportController = controller;
+  setExportBusy(true);
+  announceExport("Preparing your PDF.");
+
+  try {
+    const response = await window.fetch(EXPORT_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(state.currentPlan),
+      signal: controller.signal,
+    });
+
+    if (requestId !== state.exportRequestId) {
+      return;
+    }
+
+    if (!response.ok) {
+      await readJson(response);
+      throw new Error("export_failed");
+    }
+
+    const blob = await response.blob();
+    if (requestId !== state.exportRequestId) {
+      return;
+    }
+
+    const filename =
+      parseContentDispositionFilename(
+        response.headers.get("Content-Disposition"),
+      ) || buildLocalExportFilename(state.currentPlan);
+    triggerDownload(blob, filename);
+    if (state.exportController === controller) {
+      state.exportController = null;
+    }
+    setExportBusy(false);
+    announceExport("PDF downloaded.");
+  } catch (error) {
+    if (requestId !== state.exportRequestId) {
+      return;
+    }
+    if (error && error.name === "AbortError") {
+      if (state.exportController === controller) {
+        state.exportController = null;
+        setExportBusy(false);
+      }
+      return;
+    }
+    if (state.exportController === controller) {
+      state.exportController = null;
+    }
+    setExportBusy(false);
+    showExportError();
+  }
 }
 
 function fieldControl(fieldName) {
@@ -1291,6 +1534,8 @@ function buildPlanMeta(generation, generatedAt) {
 
 function renderPlan(plan) {
   const safePlan = plan && typeof plan === "object" ? plan : {};
+  state.currentPlan = safePlan;
+  abortExport({ clearPlan: false });
   const trip =
     safePlan.trip && typeof safePlan.trip === "object" ? safePlan.trip : {};
   const route =
@@ -1332,6 +1577,22 @@ dom.newTrip.addEventListener("click", () => {
     message: "Ready for another trip.",
   });
 });
+if (dom.exportPlan) {
+  dom.exportPlan.addEventListener("click", handleExport);
+}
+if (dom.exportRetry) {
+  dom.exportRetry.addEventListener("click", () => {
+    hideExportError();
+    handleExport();
+  });
+}
+if (dom.exportPrint) {
+  dom.exportPrint.addEventListener("click", () => {
+    hideExportError();
+    announceExport("Opening the print dialog.");
+    printPlan();
+  });
+}
 window.addEventListener("pagehide", () => {
   invalidateRequest();
 });

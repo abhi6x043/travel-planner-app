@@ -469,9 +469,45 @@
             <h2 id="plan-title" class="plan-title" tabindex="-1"></h2>
             <p id="plan-meta" class="plan-meta"></p>
           </div>
-          <button id="new-trip" class="button button-ghost button-ghost--dark" type="button">
-            Plan another trip
-          </button>
+          <div class="plan-actions">
+            <button id="export-plan" class="button button-primary" type="button">
+              <span id="export-plan-label">Export PDF</span>
+              <svg
+                class="button-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M12 4v11M7 11l5 5 5-5M5 20h14" />
+              </svg>
+            </button>
+            <button id="new-trip" class="button button-ghost button-ghost--dark" type="button">
+              Plan another trip
+            </button>
+          </div>
+        </div>
+
+        <p id="export-status" class="visually-hidden" role="status" aria-live="polite"></p>
+
+        <div
+          id="export-error"
+          class="notice export-error"
+          role="status"
+          aria-live="polite"
+          hidden
+        >
+          <h3>We could not create the PDF</h3>
+          <p id="export-error-message">
+            We could not create the PDF. Your plan is still here.
+          </p>
+          <div class="export-error-actions">
+            <button id="export-retry" class="button button-ghost" type="button">
+              Try again
+            </button>
+            <button id="export-print" class="button button-ghost" type="button">
+              Print instead
+            </button>
+          </div>
         </div>
 
         <p id="app-status" class="visually-hidden" role="status" aria-live="polite">
