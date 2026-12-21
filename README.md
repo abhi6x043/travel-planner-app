@@ -1,12 +1,17 @@
 # AI Travel Planner
 
-A Python command-line road-trip planner. Give it a destination and it estimates
-distance, driving time and budget, gathers places to visit, and generates a
-day-by-day itinerary using a local LLM (Ollama or llama.cpp).
+A local road-trip planning app for the browser, HTTP clients, and the command
+line. Give it a destination and it estimates distance, driving time and budget,
+gathers places to visit, and generates a day-by-day itinerary using a local LLM
+(Ollama or llama.cpp).
 
-It also ships with a local web interface and a small synchronous HTTP API, so
-the planner can be used in a browser, from `curl`, or through the built-in
-Swagger UI.
+One planner powers three interfaces:
+
+- **Web UI** — a responsive, offline-safe trip builder with animated
+  preparation, an accessible plan view, and direct A4 PDF export.
+- **HTTP API** — synchronous JSON endpoints with interactive Swagger UI and
+  ReDoc documentation.
+- **CLI** — scriptable planning, prompt inspection, and JSON output.
 
 The source location is a predefined user location (lat/long). By default the
 app uses live OpenStreetMap, Wikipedia and Ollama providers, and falls back to
@@ -16,6 +21,7 @@ deterministic mocks (with a logged message) when a service is unavailable.
 
 ## Features
 
+- Three interfaces from one planner: web UI, HTTP API, and CLI
 - Deterministic mock routing (distance, driving time, destination coordinates)
 - Real routing via OpenStreetMap (Nominatim geocoding + OSRM directions)
 - Budget estimate: fuel (round trip), food for the configured travellers, and hotel per night
@@ -23,6 +29,7 @@ deterministic mocks (with a logged message) when a service is unavailable.
 - Itinerary generation via Ollama, llama.cpp, or an offline template fallback
 - A responsive, offline-safe web UI with animated preparation, skeleton loading, and an accessible plan view
 - Safe Markdown rendering for generated itineraries (headings, lists, emphasis, tables, code blocks)
+- Export the prepared plan as a fixed-format A4 PDF directly from the app
 - Structured JSON output for integration with other tools
 
 ## System Requirements
@@ -60,6 +67,21 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Quick Start
+
+```bash
+# Start the web app and HTTP API, then open http://127.0.0.1:8000/
+python3 serve.py
+
+# Or plan from the terminal
+python3 main.py Coorg
+
+# Or call the API directly
+curl -s -X POST http://127.0.0.1:8000/api/v1/plans \
+  -H 'Content-Type: application/json' \
+  -d '{"destination": "Coorg"}'
+```
+
 ## Development Approach (Spec-Driven Development)
 
 This project uses the default [Spec Kit](https://github.com/github/spec-kit)
@@ -82,7 +104,7 @@ The earlier handwritten specification and plan are preserved under
 `specs/archive/` for historical reference and are no longer edited.
 
 
-## Usage
+## CLI Usage
 
 ```bash
 # Basic run (live OSM + Wikipedia + Ollama; falls back to mock on failure)
@@ -177,6 +199,33 @@ the full state flow are covered in `tests/test_web_ui.py` and
 sequence documented in `specs/003-unified-trip-flow/`. The persisted
 `ui-ux-pro-max` design system lives under `design-system/travel-planner-ui/`.
 
+### Export PDF
+
+The plan view includes **Export PDF** next to **Plan another trip**. Activating it
+posts the displayed plan to the same-origin `POST /api/v1/plans/pdf` endpoint and
+downloads a formatted A4 PDF without leaving the page. The PDF contains the same
+sections as the plan view: header metadata, trip at a glance, route and timing,
+budget summary, attractions table, cost breakdown, notes and warnings, and the
+full itinerary rendered from the safe Markdown subset.
+
+- The download filename is `Travel-Plan-<Destination>-<YYYY-MM-DD>.pdf`, where
+  the destination is sanitized to ASCII letters, digits, and hyphens (falling
+  back to `Trip`) and the date is the server's UTC export date.
+- A failed export shows a polite inline error with **Try again** and **Print
+  instead**; the plan remains on the page.
+- Export always generates the PDF directly from the server-rendered ReportLab
+  document, so the downloaded file is A4 with fixed margins and typography and
+  does not depend on browser print settings. Glyphs outside the bundled font's
+  coverage are replaced with `?` rather than falling back to the browser print
+  dialog.
+- **Print instead** remains available as an explicit recovery action after an
+  export failure. Its print-only styling hides site chrome, repeats table
+  headers, avoids breaks inside headings and rows, and fixes the page to A4.
+- The PDF is generated locally with ReportLab and bundled Liberation Sans fonts
+  under `travel_planner/api/fonts/` (SIL Open Font License 1.1, shipped as
+  `travel_planner/api/fonts/OFL.txt`). No remote fonts or third-party requests
+  are used, and plan content is never logged.
+
 ## HTTP API
 
 The planner is also exposed as a synchronous HTTP API with interactive
@@ -193,6 +242,7 @@ Open <http://127.0.0.1:8000/docs> for Swagger UI (or `/redoc` for ReDoc).
 | --- | --- | --- |
 | `GET` | `/` | Web interface |
 | `POST` | `/api/v1/plans` | Complete plan: itinerary plus structured trip summary |
+| `POST` | `/api/v1/plans/pdf` | Render a prepared plan as a downloadable PDF |
 | `POST` | `/api/v1/trip-summary` | Structured trip facts only; no LLM call |
 | `GET` | `/health` | Readiness check; does not contact providers |
 
@@ -222,7 +272,20 @@ curl -s -X POST http://127.0.0.1:8000/api/v1/plans \
 curl -s -X POST http://127.0.0.1:8000/api/v1/trip-summary \
   -H 'Content-Type: application/json' \
   -d '{"destination": "Ooty", "days": 2, "budget": 12000}'
+
+# Render a previously prepared plan (the JSON returned by /api/v1/plans) as PDF
+curl -s -X POST http://127.0.0.1:8000/api/v1/plans/pdf \
+  -H 'Content-Type: application/json' \
+  -d @plan.json \
+  -o Travel-Plan-Goa.pdf
 ```
+
+`POST /api/v1/plans/pdf` does not re-run planning; it validates the posted
+`PlanResponse` and returns `200` with `Content-Type: application/pdf` and
+`Content-Disposition: attachment; filename="Travel-Plan-<Destination>-<YYYY-MM-DD>.pdf"`.
+Invalid bodies return `422` using the standard error envelope, and rendering
+failures return `500` with `code: "export_failed"` and a generic message. The
+endpoint is stateless and logs no plan content.
 
 The plan response contains the same `trip` object as
 `python3 main.py <dest> --json`, plus `itinerary`, `generation` (provider, model
@@ -310,6 +373,9 @@ serve.py                         Uvicorn launcher for the HTTP API
 travel_planner/
   api/
     app.py                       FastAPI app, routes, error handling, CORS
+    pdf.py                       PDF renderer, fonts, formatting, filename rules
+    pdf_itinerary.py             Safe Markdown subset parser for PDF flowables
+    fonts/                       Bundled Liberation Sans TTFs and OFL.txt
     schemas.py                   Request and response models
     service.py                   HTTP planning service and warning capture
   planner.py                     Shared orchestration used by the CLI and API
@@ -329,6 +395,7 @@ travel_planner/
     assets/vendor/licenses/      Lucide, Feather and Vivus license notices
 tests/test_core.py               Core unit tests
 tests/test_api_*.py              HTTP API contract and integration tests
+tests/test_pdf_itinerary.py      Markdown parser, escaping, and formatting tests
 tests/test_web_ui.py             Web UI serving and static-contract tests
 design-system/travel-planner-ui/ Persisted ui-ux-pro-max design system
 docs/screenshots/                README screenshots
