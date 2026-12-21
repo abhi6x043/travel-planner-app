@@ -7,11 +7,16 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from travel_planner import __version__
+from travel_planner.api.pdf import (
+    build_export_filename,
+    render_plan_pdf,
+    today_utc,
+)
 from travel_planner.api.schemas import (
     ErrorDetail,
     ErrorResponse,
@@ -171,6 +176,53 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     )
     def create_trip_summary(payload: PlanRequest) -> TripSummaryResponse:
         return service.build_summary(payload)
+
+    @app.post(
+        "/api/v1/plans/pdf",
+        tags=["Planning"],
+        summary="Render a prepared plan as a PDF",
+        response_class=Response,
+        responses={
+            200: {
+                "content": {"application/pdf": {}},
+                "description": "A PDF document containing the prepared plan.",
+            }
+        },
+    )
+    def export_plan(payload: PlanResponse) -> Response:
+        started = time.perf_counter()
+        try:
+            export_date = today_utc()
+            content = render_plan_pdf(payload, export_date=export_date)
+            filename = build_export_filename(
+                payload.trip.destination.name, export_date
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "POST /api/v1/plans/pdf failed: %s", type(exc).__name__
+            )
+            error_payload = ErrorResponse(
+                error=ErrorDetail(
+                    code="export_failed",
+                    message="The PDF could not be created",
+                )
+            )
+            return JSONResponse(
+                status_code=500,
+                content=error_payload.model_dump(mode="json"),
+            )
+
+        duration_ms = (time.perf_counter() - started) * 1000.0
+        logger.info("POST /api/v1/plans/pdf -> 200 in %.0f ms", duration_ms)
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{filename}"'
+                )
+            },
+        )
 
     app.state.planning_service = service
     return app

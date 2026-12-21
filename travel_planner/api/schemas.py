@@ -144,7 +144,9 @@ class ValidationDetail(ApiModel):
 
 
 class ErrorDetail(ApiModel):
-    code: Literal["validation_error", "planning_failed", "not_found"]
+    code: Literal[
+        "validation_error", "planning_failed", "not_found", "export_failed"
+    ]
     message: str
     details: list[ValidationDetail] = Field(default_factory=list)
 
